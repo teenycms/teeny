@@ -884,6 +884,7 @@
     inp.addEventListener(inp.tagName === 'SELECT' || inp.type === 'checkbox' ? 'change' : 'input', () => {
       page[p] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? (parseInt(inp.value, 10) || 0) : inp.value;
       if (p === 'title') $('[data-title]').textContent = inp.value || 'Untitled';
+      if (p === 'title' || p === 'slug' || p === 'description') renderSeo();
       if (p === 'layout' || p === 'hideHeader' || p === 'hideFooter') applyPageLook();
       markDirty();
     });
@@ -906,6 +907,34 @@
     }));
     $('[data-cover-clear]').addEventListener('click', () => { page.cover = ''; showCover(''); markDirty(); });
   }
+
+  /* share image + live search / social preview */
+  let shareThumb = D.shareThumb || '';
+  const sharePreview = $('[data-share-preview]');
+  if (sharePreview) {
+    const showShare = src => { sharePreview.innerHTML = ''; if (src) { const img = document.createElement('img'); img.src = src; img.alt = ''; sharePreview.appendChild(img); } };
+    showShare(shareThumb);
+    $('[data-share-pick]').addEventListener('click', () => T.openPicker(item => {
+      if (!item) return;
+      page.shareImage = item.ref; shareThumb = item.thumb; showShare(item.thumb); renderSeo(); markDirty();
+    }));
+    $('[data-share-clear]').addEventListener('click', () => { page.shareImage = ''; shareThumb = ''; showShare(''); renderSeo(); markDirty(); });
+  }
+  const seoBox = $('[data-seo-preview]');
+  function renderSeo() {
+    if (!seoBox) return;
+    const host = (D.baseUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    const slug = D.isHome ? '' : (page.slug || '');
+    const title = page.title || 'Untitled';
+    const desc = page.description || 'No description yet, so search engines may show the first lines of your page instead.';
+    seoBox.innerHTML =
+      '<p class="pane-sub">How it looks</p>' +
+      '<div class="seo-serp"><div class="seo-serp__url">' + esc(host + (slug ? ' › ' + slug : '')) + '</div>' +
+      '<div class="seo-serp__title">' + esc(title) + '</div><div class="seo-serp__desc">' + esc(desc) + '</div></div>' +
+      '<div class="seo-social">' + (shareThumb ? '<span class="seo-social__img"><img src="' + esc(shareThumb) + '" alt=""></span>' : '<span class="seo-social__img seo-social__img--none">No image</span>') +
+      '<span class="seo-social__body"><strong>' + esc(title) + '</strong><small>' + esc(host) + '</small></span></div>';
+  }
+  renderSeo();
 
   /* password protection */
   const protectInput = $('[data-protect-input]');

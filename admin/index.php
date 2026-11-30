@@ -183,6 +183,25 @@ switch ($p) {
     /* ---------- dashboard ---------- */
     case 'studio':
         if (Auth::can('settings') && Extras::checksEnabled($site)) Extras::catalog(true); // once a day at most
+        $welcome = null;
+        if (Auth::can('settings')) {
+            if (is_post() && ($_POST['action'] ?? '') === 'hide_welcome') {
+                Store::update('studio/' . $user['id'], static fn(array $d): array => ['hideWelcome' => true] + $d, []);
+                redirect(admin_url('studio'));
+            }
+            if (empty(Store::read('studio/' . $user['id'], [])['hideWelcome'])) {
+                $home = Pages::home();
+                $steps = [
+                    ['label' => 'Add your logo', 'done' => Media::exists((string)($site['logo'] ?? '')), 'url' => admin_url('style'), 'cta' => 'Add a logo'],
+                    ['label' => 'Make the home page yours', 'done' => $home && (int)($home['updated'] ?? 0) > (int)($home['created'] ?? 0) + 2, 'url' => $home ? admin_url('edit', ['id' => $home['id']]) : admin_url('new'), 'cta' => 'Edit the home page'],
+                    ['label' => 'Give it your colours', 'done' => !empty($site['theme']['overrides']) || !empty($site['fonts']) || (string)($site['theme']['customCss'] ?? '') !== '', 'url' => admin_url('style'), 'cta' => 'Pick a style'],
+                    ['label' => 'Set up email', 'done' => (string)($site['mail']['smtpHost'] ?? '') !== '', 'url' => admin_url('preferences'), 'cta' => 'Set up email'],
+                    ['label' => 'Add another page', 'done' => count(Pages::index()) > 1, 'url' => admin_url('new'), 'cta' => 'Add a page'],
+                ];
+                $doneCount = count(array_filter($steps, static fn($s) => $s['done']));
+                if ($doneCount < count($steps)) $welcome = ['steps' => $steps, 'done' => $doneCount, 'total' => count($steps)];
+            }
+        }
         require __DIR__ . '/views/dashboard.php';
         break;
 
@@ -874,8 +893,9 @@ switch ($p) {
                 flash('That file is not a Teeny site copy.', 'error');
                 redirect(admin_url('vault'));
             }
-            // Replace pages
-            foreach (array_keys(Pages::all()) as $id) Pages::delete((string)$id);
+            // Replace pages (permanently; a restore is a clean slate, so clear the Bin too)
+            foreach (array_keys(Pages::all()) as $id) Pages::delete((string)$id, false);
+            Pages::emptyTrash();
             // News categories first, so restored posts keep their category
             $cats = [];
             foreach (array_slice(is_array($data['site']['newsCategories'] ?? null) ? $data['site']['newsCategories'] : [], 0, News::MAX_CATEGORIES, true) as $cs => $cl) {
@@ -933,6 +953,22 @@ switch ($p) {
             flash('Site restored from your saved copy: ' . count($map) . ' page(s). Upload your images again (or copy the uploads folder) if they are missing.');
             redirect(admin_url('vault'));
         }
+        if (is_post() && ($_POST['action'] ?? '') === 'untrash') {
+            $ok = Pages::untrash((string)($_POST['id'] ?? ''), $user['id']);
+            flash($ok ? 'Page restored.' : 'That page is no longer in the Bin.', $ok ? 'success' : 'error');
+            redirect(admin_url('vault') . '#bin');
+        }
+        if (is_post() && ($_POST['action'] ?? '') === 'purge') {
+            Pages::purge((string)($_POST['id'] ?? ''));
+            flash('Page deleted for good.');
+            redirect(admin_url('vault') . '#bin');
+        }
+        if (is_post() && ($_POST['action'] ?? '') === 'empty_trash') {
+            Pages::emptyTrash();
+            flash('The Bin is now empty.');
+            redirect(admin_url('vault') . '#bin');
+        }
+        $trashed = Pages::trashed();
         require __DIR__ . '/views/backup.php';
         break;
 

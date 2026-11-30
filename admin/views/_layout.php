@@ -38,10 +38,22 @@ function admin_header(string $title, string $active, array $opts = []): void
 <link rel="stylesheet" href="<?= e(asset('admin/assets/admin.css')) ?>">
 </head>
 <body class="admin">
+<?php
+// Targets for the quick jump (Ctrl/Cmd + K): sections the user can open, plus every page and post.
+$jump = [];
+foreach ($nav as [$jk, $jl, $jc]) { if (!$jc || Auth::can($jc)) $jump[] = ['t' => $jl, 'u' => admin_url($jk), 'h' => 'Section']; }
+foreach ($tools as [$jk, $jl, $ji, $jc]) { if (!$jc || Auth::can($jc)) $jump[] = ['t' => $jl, 'u' => admin_url($jk), 'h' => 'Section']; }
+if (Auth::can('pages')) {
+    $jump[] = ['t' => 'New page', 'u' => admin_url('new'), 'h' => 'Create'];
+    foreach (Pages::index() as $jpid => $jpm) $jump[] = ['t' => ((string)($jpm['title'] ?? '') ?: 'Untitled'), 'u' => admin_url('edit', ['id' => $jpid]), 'h' => 'Page'];
+    if (News::enabled($site)) foreach (News::posts(false) as $jpid => $jpm) $jump[] = ['t' => ((string)($jpm['title'] ?? '') ?: 'Untitled'), 'u' => admin_url('edit', ['id' => $jpid]), 'h' => 'News post'];
+}
+?>
 <script type="application/json" id="teeny-config"><?= json_for_html([
     'csrf' => Auth::csrf(),
     'api' => url('admin/api.php'),
     'canUpload' => Auth::can('media'),
+    'jump' => $jump,
 ]) ?></script>
 <header class="appbar">
   <div class="appbar-inner">

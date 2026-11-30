@@ -172,7 +172,7 @@ Open **Pages** to see everything on your site.
 - **Home page:** click the ★ button next to a page to make it your home page. The home page is always live.
 - **Duplicate:** copies a page as a new draft, which is handy for similar pages.
 - **History:** Teeny keeps the last 20 saved versions of every page. Open **History** and click **Restore** to go back. The version you replace is kept too, so nothing is lost.
-- **Delete:** owners only. This can't be undone, so download a copy from the **Vault** first if you're unsure.
+- **Delete:** owners only. Deleted pages go to the **Bin** (in the **Vault**), where you can restore them for 30 days before they clear on their own.
 
 ---
 
@@ -245,13 +245,13 @@ Click any image, or any **Choose image** box, to open your library. You can uplo
 ### Page settings (the Page tab)
 
 - **Page title** and **Page address** (for example `your-site.com/about`)
-- **Description:** a short summary shown by search engines
+- **Search engines and sharing:** a **search description** (the lines shown under your page in Google) and a **share image** (shown when the page is shared on WhatsApp, Facebook and others). A small preview shows how it looks. For these to work, set your website address in **Preferences**.
 - **Show in navigation** and **Navigation order:** only shown if your navigation is automatic (see [Navigation](#9-navigation))
 - **Alignment for this page:** overrides the site-wide alignment
 - **Hide the site header:** nice for link-in-bio pages
 - **Footer settings:** opens the footer panel (see below)
 - **Password protection:** type a password to lock the page. Visitors must enter it to see the page. Click **Remove password** to unlock it again.
-- **Version history:** opens the page's saved versions
+- **Version history:** opens the page's saved versions. Each one shows how it differs from your page now, so you can see what changed before you restore it.
 
 ### The footer
 
@@ -515,6 +515,7 @@ Open the **Vault** (profile menu):
 
 - **Download site copy (.json):** all pages, preferences and style choices. Passwords and team members are never included.
 - **Download library images (.zip):** your images. If your server can't make zip files, download the `uploads/` folder by FTP instead.
+- **Bin:** pages you deleted in the last 30 days. **Restore** one to bring it back with its history, or **Delete for good** to remove it now.
 
 You can also simply copy the `data/` and `uploads/` folders by FTP. Together they are your whole site. You can zip them, or keep them in a Git repository to track every change. Only use a **private** repository: `data/` holds password hashes, two-factor secrets, messages and subscriber emails.
 

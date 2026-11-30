@@ -22,6 +22,7 @@ $editorData = [
     'schema'    => array_diff_key(Blocks::schema(), Search::enabled($site) ? [] : ['search' => 1], News::enabled($site) ? [] : ['news' => 1]),
     'newsPreview' => $newsPreview,
     'coverThumb' => $isPost && Media::exists((string)($page['cover'] ?? '')) ? url(Media::thumb((string)$page['cover'])) : '',
+    'shareThumb' => Media::exists((string)($page['shareImage'] ?? '')) ? url(Media::thumb((string)$page['shareImage'])) : '',
     'calloutIcons' => Renderer::CALLOUT_ICONS,
     'placement' => ['align' => Blocks::PLACEMENT_ALIGN, 'width' => Blocks::PLACEMENT_WIDTH, 'title' => Blocks::TITLE_SIZE, 'titled' => Blocks::TITLED],
     'isHome'    => $isHome,
@@ -108,7 +109,17 @@ $editorData = [
       </div>
       <label class="field"><span>Summary</span><textarea data-prop="summary" rows="3" maxlength="300" placeholder="One or two sentences for news cards and the RSS feed"></textarea></label>
       <?php endif; ?>
-      <label class="field"><span>Description <small>(for search engines)</small></span><textarea data-prop="description" rows="3" maxlength="300"></textarea></label>
+      <div class="seo-group">
+        <p class="pane-label">Search engines and sharing</p>
+        <label class="field"><span>Search description</span><textarea data-prop="description" rows="3" maxlength="300" placeholder="One or two sentences shown under your page in Google"></textarea></label>
+        <div class="field"><span>Share image</span>
+          <div class="post-cover-preview" data-share-preview></div>
+          <div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-share-pick>Choose image</button><button type="button" class="btn btn-ghost btn-sm" data-share-clear>Remove</button></div>
+          <small class="hint">Shown when this page is shared on WhatsApp, Facebook and others.<?= $isPost ? ' Defaults to the cover image.' : '' ?></small>
+        </div>
+        <div class="seo-preview" data-seo-preview></div>
+        <?php if (($site['siteUrl'] ?? '') === ''): ?><small class="hint">Add your website address in <?= Auth::can('settings') ? '<a href="' . e(admin_url('preferences')) . '" data-leave>Preferences</a>' : 'Preferences' ?> so search previews and share images work.</small><?php endif; ?>
+      </div>
       <?php if ($isPost): ?>
       <?php elseif (Menu::custom() === null): ?>
       <label class="check"><input type="checkbox" data-prop="nav"> Show in navigation</label>

@@ -4,7 +4,7 @@ defined('TEENY_VERSION') || exit; // views only run through admin/index.php
 $index = Pages::index();
 $homeId = (string)($site['home'] ?? '');
 $all = Auth::users();
-admin_header('Pages', 'pages', ['actions' => '<a class="btn btn-primary" href="' . e(admin_url('new')) . '">' . icon('plus') . ' New page</a>']);
+admin_header('Pages', 'pages', ['actions' => (Auth::can('backup') ? '<a class="btn btn-ghost" href="' . e(admin_url('vault') . '#bin') . '">' . icon('trash') . ' Bin</a> ' : '') . '<a class="btn btn-primary" href="' . e(admin_url('new')) . '">' . icon('plus') . ' New page</a>']);
 ?>
 <div class="card card-flush">
   <?php if (!$index): ?>
@@ -33,7 +33,7 @@ admin_header('Pages', 'pages', ['actions' => '<a class="btn btn-primary" href="'
             <?php if (Auth::can('settings')): ?>
               <?php if ($id !== $homeId): ?>
               <form method="post"><?= Auth::csrfField() ?><input type="hidden" name="action" value="home"><input type="hidden" name="id" value="<?= e($id) ?>"><button class="icon-btn" title="Make home page"><?= icon('star') ?></button></form>
-              <form method="post" data-confirm="Delete “<?= e($m['title']) ?>”? This cannot be undone."><?= Auth::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= e($id) ?>"><button class="icon-btn danger" title="Delete"><?= icon('trash') ?></button></form>
+              <form method="post" data-confirm="Delete “<?= e($m['title']) ?>”? You can restore it from the Bin for <?= Pages::TRASH_DAYS ?> days."><?= Auth::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= e($id) ?>"><button class="icon-btn danger" title="Delete"><?= icon('trash') ?></button></form>
               <?php endif; ?>
             <?php endif; ?>
           </div>

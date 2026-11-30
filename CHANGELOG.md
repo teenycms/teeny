@@ -7,6 +7,34 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
+## 1.6.4 · 2026-12-01
+
+### Added
+- **Bin for deleted pages.** Deleting a page now sends it to the Bin, where it waits for 30 days before clearing on its own. Restore it from **Vault → Bin** (or the **Bin** button on the Pages page) and it comes back with its version history. News posts go to the Bin too.
+- **See what changed between versions.** **Version history** now shows, for each saved version, how it differs from your page now, for example "Title changed · 2 sections edited". Restoring still keeps your current version in the history.
+- **Search and sharing for each page.** A page's **Page** tab has a new **Search engines and sharing** box: a search description and a share image, with a live preview of how the page looks in Google and when it is shared on WhatsApp or Facebook. For previews and share images to work, set your website address in **Preferences**.
+- **Welcome checklist.** New sites get a short "Finish setting up your site" card on the Studio home, with five steps that tick themselves off as you do them. Hide it any time.
+- **Quick jump.** Press **Ctrl + K** (**Cmd + K** on Mac) anywhere in the Studio to jump to any page, post or section. Arrow keys and Enter to pick, Esc to close.
+
+### Files to upload
+```
+core/bootstrap.php
+core/Pages.php
+core/Renderer.php
+admin/index.php
+admin/assets/admin.css
+admin/assets/admin.js
+admin/assets/editor.js
+admin/views/_layout.php
+admin/views/backup.php
+admin/views/dashboard.php
+admin/views/editor.php
+admin/views/history.php
+admin/views/news.php
+admin/views/pages.php
+```
+---
+
 ## 1.6.3 · 2026-11-28
 
 ### Fixed

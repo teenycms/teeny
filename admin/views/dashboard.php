@@ -44,6 +44,28 @@ admin_header('Studio', 'studio', ['bare' => true]);
   </a>
 </section>
 
+<?php if (!empty($welcome)): ?>
+<section class="card welcome">
+  <div class="welcome__head">
+    <div>
+      <h2 class="card-title">Finish setting up your site</h2>
+      <p class="muted welcome__count"><?= (int)$welcome['done'] ?> of <?= (int)$welcome['total'] ?> done</p>
+    </div>
+    <form method="post"><?= Auth::csrfField() ?><input type="hidden" name="action" value="hide_welcome"><button class="btn btn-ghost btn-sm">Hide</button></form>
+  </div>
+  <div class="welcome__bar"><span style="width:<?= (int)round($welcome['done'] / max(1, $welcome['total']) * 100) ?>%"></span></div>
+  <ul class="welcome__list">
+    <?php foreach ($welcome['steps'] as $st): ?>
+    <li class="<?= $st['done'] ? 'is-done' : '' ?>">
+      <span class="welcome__tick"><?= $st['done'] ? icon('check') : '' ?></span>
+      <span class="welcome__label"><?= e($st['label']) ?></span>
+      <?php if (!$st['done']): ?><a class="btn btn-ghost btn-sm" href="<?= e($st['url']) ?>"><?= e($st['cta']) ?></a><?php endif; ?>
+    </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
+
 <?php
 // Remind people who couldn't get back in if they forgot their password: no rescue code, and no working reset email.
 $meFull = Auth::users()[$user['id']] ?? [];

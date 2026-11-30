@@ -848,8 +848,9 @@ final class Renderer
         if ($page && !$editor) {
             $canon = absolute_url(page_url($page));
             if ($canon !== '') $o .= '<link rel="canonical" href="' . e($canon) . '"><meta property="og:url" content="' . e($canon) . '">';
-            // A post's cover image is its share image; otherwise the site's share image.
-            $share = (($page['kind'] ?? '') === 'post' && Media::exists((string)($page['cover'] ?? ''))) ? (string)$page['cover'] : (string)($site['shareImage'] ?? '');
+            // Share image: this page's own, else a post's cover, else the site-wide one.
+            $share = Media::exists((string)($page['shareImage'] ?? '')) ? (string)$page['shareImage']
+                : ((($page['kind'] ?? '') === 'post' && Media::exists((string)($page['cover'] ?? ''))) ? (string)$page['cover'] : (string)($site['shareImage'] ?? ''));
             if (($page['kind'] ?? '') === 'post') $o .= '<meta property="article:published_time" content="' . e((string)($page['date'] ?? '')) . '">';
             if (Media::exists($share) && absolute_url(url($share)) !== '') {
                 $o .= '<meta property="og:image" content="' . e(absolute_url(url($share))) . '">';

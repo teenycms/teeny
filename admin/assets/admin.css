@@ -788,3 +788,43 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .tr-name .badge-update { margin: 4px 0 0; align-self: flex-start; }
 @media (max-width: 560px) { .notice-update { flex-wrap: wrap; } .notice-update form { width: 100%; } .notice-update .btn { width: 100%; } }
 .ver { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 5px; background: var(--line-2); color: var(--ink-2); font: 500 11px/1.5 var(--mono); letter-spacing: 0; vertical-align: 2px; }
+.bin-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.bin-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.bin-list li:first-child { border-top: 0; }
+.bin-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bin-info small { font-size: 12px; }
+.bin-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.seo-group { margin-top: 2px; }
+.seo-preview { margin-top: 10px; }
+.pane-sub { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+.seo-serp { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.seo-serp__url { font-size: 12px; color: #4b5563; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seo-serp__title { font-size: 15px; color: #1a4bcc; line-height: 1.3; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seo-serp__desc { font-size: 12px; color: #4d5156; line-height: 1.5; }
+.seo-social { display: flex; gap: 10px; align-items: center; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.seo-social__img { flex: none; width: 66px; height: 50px; border-radius: 6px; overflow: hidden; background: var(--line-2); display: grid; place-items: center; font-size: 10px; color: var(--ink-2); }
+.seo-social__img img { width: 100%; height: 100%; object-fit: cover; }
+.seo-social__body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.seo-social__body strong { font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seo-social__body small { color: var(--ink-2); font-size: 11px; }
+.welcome__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.welcome__count { margin: 2px 0 0; }
+.welcome__bar { height: 6px; border-radius: 999px; background: var(--line-2); overflow: hidden; margin: 12px 0 4px; }
+.welcome__bar span { display: block; height: 100%; background: var(--ok); border-radius: 999px; transition: width .3s; }
+.welcome__list { list-style: none; margin: 8px 0 0; padding: 0; }
+.welcome__list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.welcome__list li:first-child { border-top: 0; }
+.welcome__tick { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); color: #fff; }
+.welcome__list li.is-done .welcome__tick { background: var(--ok); border-color: var(--ok); }
+.welcome__tick .ic { width: 15px; height: 15px; }
+.welcome__label { flex: 1; min-width: 0; }
+.welcome__list li.is-done .welcome__label { color: var(--ink-2); text-decoration: line-through; }
+.qjump { position: fixed; inset: 0; background: rgba(20,18,15,.35); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; z-index: 200; }
+.qjump[hidden] { display: none; }
+.qjump__panel { width: min(540px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px -20px rgba(0,0,0,.4); overflow: hidden; }
+.qjump__input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 16px 18px; font: inherit; font-size: 16px; outline: none; background: transparent; color: var(--ink); }
+.qjump__list { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
+.qjump__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.qjump__row.is-sel { background: var(--line-2); }
+.qjump__row small { color: var(--ink-2); font-size: 12px; flex: none; }
+.qjump__empty { padding: 14px 12px; color: var(--ink-2); }

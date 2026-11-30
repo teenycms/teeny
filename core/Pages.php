@@ -84,7 +84,10 @@ final class Pages
     public static function save(array $input, string $userId, bool $trustHash = false): array
     {
         $existing = isset($input['id']) && is_string($input['id']) ? self::get($input['id']) : null;
-        $id = $existing['id'] ?? random_id(6);
+        // Trusted callers (restore from the Bin, restore from a backup) keep the original id,
+        // so the page's version history stays linked to it.
+        $keepId = $trustHash && is_string($input['id'] ?? null) && valid_id($input['id']);
+        $id = $existing['id'] ?? ($keepId ? $input['id'] : random_id(6));
 
         // Page password: kept unless explicitly changed or removed. Only a hash is stored.
         $protect = (string)($existing['protect'] ?? '');
@@ -115,6 +118,7 @@ final class Pages
             'slug'        => $slug,
             'status'      => ($input['status'] ?? '') === 'published' ? 'published' : 'draft',
             'description' => Sanitizer::text($input['description'] ?? '', 300),
+            'shareImage'  => Media::validRef($input['shareImage'] ?? '') ? (string)$input['shareImage'] : '',
             'nav'         => !empty($input['nav']),
             'order'       => Sanitizer::int($input['order'] ?? 0, -999, 999, 0),
             'layout'      => array_key_exists($layout, Theme::ALIGNS) ? $layout : '',
@@ -172,11 +176,28 @@ final class Pages
         return $candidate;
     }
 
-    public static function delete(string $id): void
+    /**
+     * Delete a page. By default it goes to the Bin (recoverable for TRASH_DAYS); its
+     * version history is kept so a restored page keeps it. Pass $soft=false to remove
+     * it permanently (used by the backup import, which replaces everything).
+     */
+    public static function delete(string $id, bool $soft = true): void
     {
         if (!valid_id($id)) return;
-        Store::delete('pages/' . $id);
-        Store::removeDir('revisions/' . $id);
+        $page = $soft ? self::get($id) : null;
+        if ($soft && is_array($page)) {
+            $page['trashedAt'] = time();
+            Store::write('trash/' . $id, $page);
+            Store::update('trash', static function (array $d) use ($id, $page): array {
+                $d['pages'][$id] = ['title' => $page['title'] ?? '', 'slug' => $page['slug'] ?? '',
+                    'kind' => ($page['kind'] ?? '') === 'post' ? 'post' : 'page', 'trashedAt' => $page['trashedAt']];
+                return $d;
+            }, ['pages' => []]);
+            Store::delete('pages/' . $id);
+        } else {
+            Store::delete('pages/' . $id);
+            Store::removeDir('revisions/' . $id);
+        }
         Store::update('pages', static function (array $d) use ($id): array {
             unset($d['pages'][$id]);
             return $d;
@@ -186,6 +207,62 @@ final class Pages
             $site['home'] = (string)(array_key_first(self::index()) ?? '');
             Store::write('site', $site);
             site($site);
+        }
+    }
+
+    /* ---------- Bin (recently deleted pages) ---------- */
+
+    public const TRASH_DAYS = 30;
+
+    /** Trashed pages, newest first, after clearing any past the keep window. */
+    public static function trashed(): array
+    {
+        self::purgeExpiredTrash();
+        $index = Store::read('trash', ['pages' => []])['pages'] ?? [];
+        uasort($index, static fn($a, $b) => ($b['trashedAt'] ?? 0) <=> ($a['trashedAt'] ?? 0));
+        foreach ($index as $id => &$m) $m['id'] = $id;
+        return array_values($index);
+    }
+
+    public static function trashCount(): int
+    {
+        self::purgeExpiredTrash();
+        return count(Store::read('trash', ['pages' => []])['pages'] ?? []);
+    }
+
+    /** Put a page from the Bin back among the live pages. */
+    public static function untrash(string $id, string $userId): bool
+    {
+        if (!valid_id($id)) return false;
+        $page = Store::read('trash/' . $id);
+        if (!is_array($page)) return false;
+        unset($page['trashedAt']);
+        self::save($page, $userId, true);
+        Store::delete('trash/' . $id);
+        Store::update('trash', static function (array $d) use ($id): array { unset($d['pages'][$id]); return $d; }, ['pages' => []]);
+        return true;
+    }
+
+    /** Remove one page from the Bin for good (also its version history). */
+    public static function purge(string $id): void
+    {
+        if (!valid_id($id)) return;
+        Store::delete('trash/' . $id);
+        Store::removeDir('revisions/' . $id);
+        Store::update('trash', static function (array $d) use ($id): array { unset($d['pages'][$id]); return $d; }, ['pages' => []]);
+    }
+
+    public static function emptyTrash(): void
+    {
+        foreach (array_keys(Store::read('trash', ['pages' => []])['pages'] ?? []) as $id) self::purge((string)$id);
+    }
+
+    /** Clear pages that have sat in the Bin longer than the keep window. */
+    private static function purgeExpiredTrash(): void
+    {
+        $cutoff = time() - self::TRASH_DAYS * 86400;
+        foreach (Store::read('trash', ['pages' => []])['pages'] ?? [] as $id => $m) {
+            if ((int)($m['trashedAt'] ?? 0) < $cutoff) self::purge((string)$id);
         }
     }
 
@@ -265,12 +342,39 @@ final class Pages
     public static function revisions(string $id): array
     {
         if (!valid_id($id)) return [];
+        $current = self::get($id);
         $out = [];
         foreach (array_reverse(Store::list('revisions/' . $id)) as $rev) {
             $data = Store::read('revisions/' . $id . '/' . $rev, []);
-            $out[] = ['rev' => $rev, 'updated' => (int)($data['updated'] ?? 0), 'title' => $data['title'] ?? '', 'blocks' => count($data['blocks'] ?? []), 'author' => $data['author'] ?? ''];
+            $out[] = ['rev' => $rev, 'updated' => (int)($data['updated'] ?? 0), 'title' => $data['title'] ?? '',
+                'blocks' => count($data['blocks'] ?? []), 'author' => $data['author'] ?? '',
+                'changes' => is_array($current) ? self::changeSummary($data, $current) : ''];
         }
         return $out;
+    }
+
+    /** A plain-language summary of what differs between two page snapshots (from → to). */
+    public static function changeSummary(array $from, array $to): string
+    {
+        $parts = [];
+        if ((string)($from['title'] ?? '') !== (string)($to['title'] ?? '')) $parts[] = 'title changed';
+        $fb = [];
+        foreach ($from['blocks'] ?? [] as $b) $fb[(string)($b['id'] ?? '')] = $b;
+        $tb = [];
+        foreach ($to['blocks'] ?? [] as $b) $tb[(string)($b['id'] ?? '')] = $b;
+        $added = $removed = $changed = 0;
+        foreach ($tb as $bid => $b) {
+            if (!isset($fb[$bid])) $added++;
+            elseif (json_encode($fb[$bid]) !== json_encode($b)) $changed++;
+        }
+        foreach ($fb as $bid => $b) {
+            if (!isset($tb[$bid])) $removed++;
+        }
+        $sect = static fn(int $n, string $verb) => $n . ' section' . ($n === 1 ? '' : 's') . ' ' . $verb;
+        if ($added) $parts[] = $sect($added, 'added');
+        if ($removed) $parts[] = $sect($removed, 'removed');
+        if ($changed) $parts[] = $sect($changed, 'edited');
+        return $parts ? ucfirst(implode(' · ', $parts)) : 'No visible changes';
     }
 
     public static function restore(string $id, string $rev, string $userId): bool

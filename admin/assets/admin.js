@@ -319,5 +319,51 @@
     window.addEventListener('resize', fade);
   }
 
+  /* Quick jump: Ctrl / Cmd + K opens a search over pages, posts and sections. */
+  (function () {
+    const items = Array.isArray(config.jump) ? config.jump : [];
+    if (!items.length) return;
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let box, input, list, rows = [], sel = 0, open = false;
+    function build() {
+      box = document.createElement('div');
+      box.className = 'qjump';
+      box.hidden = true;
+      box.innerHTML = '<div class="qjump__panel" role="dialog" aria-label="Quick jump"><input class="qjump__input" type="text" placeholder="Jump to a page or section…" autocomplete="off" spellcheck="false" aria-label="Jump to a page or section"><ul class="qjump__list"></ul></div>';
+      document.body.appendChild(box);
+      input = box.querySelector('.qjump__input');
+      list = box.querySelector('.qjump__list');
+      box.addEventListener('mousedown', e => { if (e.target === box) close(); });
+      input.addEventListener('input', render);
+      input.addEventListener('keydown', onKey);
+    }
+    function openJump() { if (!box) build(); open = true; box.hidden = false; input.value = ''; sel = 0; render(); input.focus(); }
+    function close() { if (box) { open = false; box.hidden = true; } }
+    function render() {
+      const q = input.value.trim().toLowerCase();
+      rows = (q ? items.filter(i => String(i.t).toLowerCase().includes(q)) : items).slice(0, 12);
+      if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
+      list.innerHTML = rows.length
+        ? rows.map((i, n) => '<li class="qjump__row' + (n === sel ? ' is-sel' : '') + '" data-n="' + n + '"><span>' + esc(i.t) + '</span><small>' + esc(i.h) + '</small></li>').join('')
+        : '<li class="qjump__empty">Nothing matches</li>';
+      $$('.qjump__row', list).forEach(el => {
+        el.addEventListener('mousemove', () => { sel = +el.dataset.n; highlight(); });
+        el.addEventListener('click', () => go(+el.dataset.n));
+      });
+    }
+    function highlight() { Array.from(list.children).forEach((el, n) => el.classList && el.classList.toggle('is-sel', n === sel)); }
+    function go(n) { const r = rows[n]; if (r) location.href = r.u; }
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); highlight(); vis(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); highlight(); vis(); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+    }
+    function vis() { const el = list.children[sel]; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); open ? close() : openJump(); }
+    });
+  })();
+
   window.Teeny = { config, api, toast, openPicker, uploadFiles, $, $$ };
 })();

@@ -42,7 +42,7 @@ admin_header('News', 'news', ['actions' => '<a class="btn btn-ghost" href="' . e
                 <a class="icon-btn" title="View" target="_blank" rel="noopener" href="<?= e(page_url(['id' => $id] + $m)) ?>"><?= icon('eye') ?></a>
                 <a class="icon-btn" title="History" href="<?= e(admin_url('history', ['id' => $id])) ?>"><?= icon('history') ?></a>
                 <?php if (Auth::can('settings')): ?>
-                <form method="post" data-confirm="Delete the post “<?= e($m['title']) ?>”? This cannot be undone."><?= Auth::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= e($id) ?>"><button class="icon-btn danger" title="Delete"><?= icon('trash') ?></button></form>
+                <form method="post" data-confirm="Delete the post “<?= e($m['title']) ?>”? You can restore it from the Bin for <?= Pages::TRASH_DAYS ?> days."><?= Auth::csrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= e($id) ?>"><button class="icon-btn danger" title="Delete"><?= icon('trash') ?></button></form>
                 <?php endif; ?>
               </div>
             </td>
