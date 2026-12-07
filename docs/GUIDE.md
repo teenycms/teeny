@@ -159,7 +159,7 @@ Click the **round initials button** in the top-right corner for the rest:
 - **Vault:** save or restore a copy of your site
 - **Sign out**
 
-**Visit site** (top right) opens your website in a new tab. The bottom of every Studio page shows your Teeny CMS version.
+**Visit site** (top right) opens your website in a new tab. While you are signed in and browsing your own site, a small **Edit page** button sits in the bottom corner of each page; click it to jump straight to that page in the editor. Visitors never see it. The bottom of every Studio page shows your Teeny CMS version.
 
 ---
 
@@ -275,13 +275,15 @@ Leave the text, links and icons empty to hide the footer on every page. Changes 
 
 ---
 
-## 7. Library (images)
+## 7. Library (images and files)
 
-Open **Library** to manage your pictures.
+Open **Library** to manage your pictures and files.
 
-- **Upload:** drag images onto the page, or click **Upload**. You can use JPG, PNG, GIF or WebP up to 8 MB each. Large photos are resized automatically if your server supports it.
+- **Upload:** drag images or files onto the page, or click **Upload**. Images can be JPG, PNG, GIF or WebP; files can be PDF, ZIP, DOC, XLS, TXT and more, up to 8 MB each. Large photos are resized automatically, and JPG and PNG images are saved as WebP (smaller and faster) when your server supports it.
 - **Description:** type a short description under each image. Screen readers use it, and so do search engines.
-- **Delete:** removes the image from your site. Pages that used it will show an empty space instead.
+- **Focus point:** press the focus button on an image, then click the most important spot. When that image is cropped (a hero banner, a cover, a square) that spot stays in view.
+- **Files:** uploaded files show a **Copy link** button. Paste the link into a button, a link list or any text to let visitors download the file.
+- **Delete:** removes the image or file from your site. Pages that used it will show an empty space, and links to a deleted file stop working.
 
 ---
 
@@ -364,6 +366,7 @@ To use one, open **Plugins** (profile menu), click **Switch on**, then find its 
 - Make a post **Live** to publish it. If its date is in the future, it stays hidden until that day and shows as **Scheduled** (dates follow the time zone in Preferences → Advanced).
 - Visitors find all posts at **/news**, each post at /news/your-post, and can filter by category. Readers can follow your news with the RSS feed at /news/feed.xml.
 - Add a **Latest news** section to any page to show your newest posts, or start a page from the **News** layout. Categories are managed on the News page.
+- **Show News in the site navigation:** on by default. Untick it on the News card to keep a blog without a News link in your menu; your blog still works at /news.
 - Switch News off any time. Your posts are kept and come back when you switch it on again.
 
 **Get more plugins:** at the bottom of the Plugins page, Teeny lists the official extra plugins (Menu or price list, Contact buttons, Location card, Timeline and Image slider). Click **Install**: the plugin downloads from teenycms.github.io, is checked like any upload, and arrives switched off. If your host can't download, get the .zip from the [themes and plugins page](https://teenycms.github.io/extras/) instead. When a newer version of an official plugin is out, a notice appears at the top of the Plugins page: click **Update**. A plugin that was on stays on.

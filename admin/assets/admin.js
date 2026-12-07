@@ -80,7 +80,7 @@
     grid.innerHTML = '<p class="muted">Loading…</p>';
     const r = await api('media');
     grid.innerHTML = '';
-    const items = r.ok ? r.items : [];
+    const items = (r.ok ? r.items : []).filter(it => it.kind !== 'file');
     items.forEach(it => grid.appendChild(thumbEl(it)));
     $('[data-media-empty]', modal).hidden = items.length > 0;
   }
@@ -144,7 +144,53 @@
     const tpl = $('#media-item-tpl');
     const empty = $('[data-library-empty]');
     const status = $('[data-upload-status]');
-    const render = item => {
+    const trashSvg = tpl.content.querySelector('[data-delete]').innerHTML;
+    const render = item => item.kind === 'file' ? renderFile(item) : renderImage(item);
+    function renderFile(item) {
+      const fig = document.createElement('figure');
+      fig.className = 'media-item media-item--file';
+      const chip = document.createElement('div');
+      chip.className = 'file-chip';
+      const ext = document.createElement('span');
+      ext.className = 'file-ext';
+      ext.textContent = (item.ext || 'file').toUpperCase();
+      const nm = document.createElement('span');
+      nm.className = 'file-name';
+      nm.textContent = item.original || item.name;
+      chip.append(ext, nm);
+      const cap = document.createElement('figcaption');
+      const meta = document.createElement('div');
+      meta.className = 'media-meta';
+      const sz = document.createElement('small');
+      sz.className = 'muted';
+      sz.textContent = item.size;
+      const acts = document.createElement('span');
+      acts.className = 'file-actions';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn-ghost btn-sm';
+      copy.textContent = 'Copy link';
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(item.url); toast('Link copied'); }
+        catch (e) { toast('Could not copy. The link is ' + item.url, 'error'); }
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'icon-btn danger';
+      del.title = 'Delete';
+      del.innerHTML = trashSvg;
+      del.addEventListener('click', async () => {
+        if (!confirm('Delete this file? Links to it will stop working.')) return;
+        const r = await api('media_delete', { name: item.name });
+        if (r.ok) { fig.remove(); empty.hidden = library.children.length > 0; toast('File deleted'); }
+      });
+      acts.append(copy, del);
+      meta.append(sz, acts);
+      cap.append(meta);
+      fig.append(chip, cap);
+      return fig;
+    }
+    const renderImage = item => {
       const node = tpl.content.firstElementChild.cloneNode(true);
       $('img', node).src = item.thumb;
       $('img', node).alt = item.alt || '';
@@ -164,16 +210,43 @@
         const r = await api('media_delete', { name: item.name });
         if (r.ok) { node.remove(); empty.hidden = library.children.length > 0; toast('Image deleted'); }
       });
+      // Focus point: click the photo to choose the part that stays in view when it is cropped.
+      const thumbBox = $('.media-thumb', node);
+      const dot = document.createElement('span');
+      dot.className = 'focus-dot';
+      const m = /(\d+)%\s+(\d+)%/.exec(item.focal || '');
+      if (m) { dot.style.left = m[1] + '%'; dot.style.top = m[2] + '%'; } else { dot.hidden = true; }
+      thumbBox.appendChild(dot);
+      const focusBtn = document.createElement('button');
+      focusBtn.type = 'button';
+      focusBtn.className = 'icon-btn';
+      focusBtn.title = 'Set focus point';
+      focusBtn.textContent = '⊹';
+      focusBtn.addEventListener('click', () => {
+        const on = node.classList.toggle('focusing');
+        toast(on ? 'Click the photo to set its focus point' : 'Focus point off');
+      });
+      $('.media-meta', node).insertBefore(focusBtn, $('[data-delete]', node));
+      thumbBox.addEventListener('click', async e => {
+        if (!node.classList.contains('focusing')) return;
+        const r = thumbBox.getBoundingClientRect();
+        const x = Math.max(0, Math.min(100, Math.round((e.clientX - r.left) / r.width * 100)));
+        const y = Math.max(0, Math.min(100, Math.round((e.clientY - r.top) / r.height * 100)));
+        dot.hidden = false; dot.style.left = x + '%'; dot.style.top = y + '%';
+        const res = await api('media_focal', { name: item.name, x, y });
+        if (res.ok) toast('Focus point saved');
+      });
       return node;
     };
     api('media').then(r => {
       (r.items || []).forEach(it => library.appendChild(render(it)));
       empty.hidden = (r.items || []).length > 0;
     });
+    const fileExt = /\.(pdf|zip|docx?|xlsx?|pptx?|csv|txt|od[tsp]|mp3|mp4|m4a)$/i;
     const doUpload = async files => {
-      files = Array.from(files).filter(f => /^image\//.test(f.type));
+      files = Array.from(files).filter(f => /^image\//.test(f.type) || fileExt.test(f.name));
       if (!files.length) return;
-      status.textContent = 'Uploading ' + files.length + ' image(s)…';
+      status.textContent = 'Uploading ' + files.length + ' item(s)…';
       await uploadFiles(files, item => { library.prepend(render(item)); empty.hidden = true; });
       status.textContent = '';
       toast('Upload finished');

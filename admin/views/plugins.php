@@ -62,6 +62,12 @@ extras_updates_notice('plugin');
           <span><?= icon('pages') ?> Adds <strong>News</strong> to the top bar and the section <strong>“Latest news”</strong></span>
           <span><?= icon('shield') ?> No database, scheduled posts, RSS feed</span>
         </div>
+        <?php if ($newsOn): ?>
+        <form method="post" class="addon-option"><?= Auth::csrfField() ?><input type="hidden" name="action" value="addon_news_nav">
+          <label class="check"><input type="checkbox" name="nav" value="1" <?= ($site['addons']['newsNav'] ?? true) ? 'checked' : '' ?>> Show News in the site navigation</label>
+          <button class="btn btn-ghost btn-sm">Save</button>
+        </form>
+        <?php endif; ?>
         <footer class="plugin-actions">
           <form method="post"><?= Auth::csrfField() ?>
             <?php if ($newsOn): ?>

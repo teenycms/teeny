@@ -428,4 +428,25 @@ final class Auth
             return $t;
         });
     }
+
+    /**
+     * Verify a signed-in person's current password, rate-limited so it can't be brute-forced
+     * from an open session. Returns true when correct, a message string when locked out, or
+     * false when the password is wrong. Keys are separate from the sign-in lockout.
+     */
+    public static function verifyCurrent(string $uid, string $hash, string $password): bool|string
+    {
+        $keys = ['pwip:' . hash('sha256', client_ip()), 'pwu:' . hash('sha256', $uid)];
+        $wait = self::reserve($keys);
+        if ($wait > 0) {
+            $mins = max(1, (int)ceil($wait / 60));
+            return 'Too many password attempts. Please wait ' . $mins . ' minute' . ($mins === 1 ? '' : 's') . ' and try again.';
+        }
+        if ($hash !== '' && password_verify($password, $hash)) {
+            self::clearFailures($keys);
+            return true;
+        }
+        usleep(random_int(150000, 350000));
+        return false;
+    }
 }

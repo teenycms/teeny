@@ -364,12 +364,17 @@ switch ($p) {
                     flash($names ? 'Updated: ' . implode(', ', $names) . '. Plugins that were on are still on.' : 'Everything is already up to date.');
                     redirect(admin_url('plugins'));
                 }
-                if (in_array($action, ['addon_news_on', 'addon_news_off'], true)) {
+                if (in_array($action, ['addon_news_on', 'addon_news_off', 'addon_news_nav'], true)) {
                     $site['addons'] = is_array($site['addons'] ?? null) ? $site['addons'] : [];
-                    $site['addons']['news'] = $action === 'addon_news_on';
-                    Activity::log($site['addons']['news'] ? 'addon.on' : 'addon.off', 'News');
+                    if ($action === 'addon_news_nav') {
+                        $site['addons']['newsNav'] = !empty($_POST['nav']);
+                        flash($site['addons']['newsNav'] ? 'News now shows in your site navigation.' : 'News is hidden from your site navigation. Your blog still works at /news.');
+                    } else {
+                        $site['addons']['news'] = $action === 'addon_news_on';
+                        Activity::log($site['addons']['news'] ? 'addon.on' : 'addon.off', 'News');
+                        flash($site['addons']['news'] ? 'News is on. Write your first post under News in the top bar.' : 'News is off. Your posts are kept and come back when you switch it on.');
+                    }
                     Store::write('site', $site);
-                    flash($site['addons']['news'] ? 'News is on. Write your first post under News in the top bar.' : 'News is off. Your posts are kept and come back when you switch it on.');
                     redirect(admin_url('plugins') . '#addon-news');
                 }
                 if (in_array($action, ['addon_search_on', 'addon_search_off', 'addon_search_header'], true)) {
@@ -730,8 +735,9 @@ switch ($p) {
         $action = is_post() ? (string)($_POST['action'] ?? 'profile') : '';
         if ($action === 'rescue_new') {
             $me = Auth::users()[$user['id']] ?? [];
-            if (!password_verify((string)($_POST['current_password'] ?? ''), (string)($me['hash'] ?? ''))) {
-                flash('Your password is incorrect.', 'error');
+            $pwRes = Auth::verifyCurrent((string)$user['id'], (string)($me['hash'] ?? ''), (string)($_POST['current_password'] ?? ''));
+            if ($pwRes !== true) {
+                flash($pwRes === false ? 'Your password is incorrect.' : $pwRes, 'error');
             } else {
                 $_SESSION['rescue_profile'] = Reset::newRescueCode((string)$user['id']);
                 Activity::log('account.rescue_new', '@' . $user['username'] . ' created a new rescue code');
@@ -763,8 +769,9 @@ switch ($p) {
                     flash('Two-factor login is on. Save your recovery codes now.');
                 }
             } elseif ($action === 'totp_disable' || $action === 'totp_recovery') {
-                if (!password_verify((string)($_POST['current_password'] ?? ''), (string)$me['hash'])) {
-                    flash('Your password is incorrect.', 'error');
+                $pwRes = Auth::verifyCurrent((string)$user['id'], (string)($me['hash'] ?? ''), (string)($_POST['current_password'] ?? ''));
+                if ($pwRes !== true) {
+                    flash($pwRes === false ? 'Your password is incorrect.' : $pwRes, 'error');
                 } elseif ($action === 'totp_disable') {
                     unset($me['totp'], $me['totpLast'], $me['recovery']);
                     $users[$user['id']] = $me;
@@ -784,7 +791,10 @@ switch ($p) {
         if (is_post()) {
             $users = Auth::users();
             $me = &$users[$user['id']];
-            $currentOk = password_verify((string)($_POST['current_password'] ?? ''), (string)$me['hash']);
+            $cpw = (string)($_POST['current_password'] ?? '');
+            $pwRes = $cpw === '' ? false : Auth::verifyCurrent((string)$user['id'], (string)($me['hash'] ?? ''), $cpw);
+            $currentOk = $pwRes === true;
+            $pwMsg = is_string($pwRes) ? $pwRes : '';
 
             // Changing your username or sign-in email needs your current password.
             $newUsername = trim((string)($_POST['username'] ?? $me['username']));
@@ -793,7 +803,7 @@ switch ($p) {
             $emailChanging = $newEmail !== strtolower((string)($me['email'] ?? ''));
             if ($renaming || $emailChanging) {
                 if (!$currentOk) {
-                    flash('Enter your current password to change your username or email.', 'error');
+                    flash($pwMsg ?: 'Enter your current password to change your username or email.', 'error');
                     redirect(admin_url('profile'));
                 }
                 if ($renaming && ($err = Auth::usernameProblem($newUsername) ?? (Auth::usernameTaken($newUsername, $user['id']) ? 'That username is already taken.' : null))) {
@@ -815,7 +825,7 @@ switch ($p) {
             $new = (string)($_POST['new_password'] ?? '');
             if ($new !== '') {
                 if (!$currentOk) {
-                    flash('Your current password is incorrect.', 'error');
+                    flash($pwMsg ?: 'Your current password is incorrect.', 'error');
                     redirect(admin_url('profile'));
                 }
                 if ($err = Auth::passwordProblem($new)) {
@@ -938,7 +948,7 @@ switch ($p) {
             $keep['home'] = $map[(string)($in['home'] ?? '')] ?? (string)(array_key_first(Pages::index()) ?? '');
             $keep['theme']['visitorToggle'] = !empty($in['theme']['visitorToggle']);
             $keep['newsCategories'] = $cats;
-            $keep['addons'] = ['search' => !empty($in['addons']['search']), 'searchHeader' => !empty($in['addons']['searchHeader']), 'news' => !empty($in['addons']['news'])];
+            $keep['addons'] = ['search' => !empty($in['addons']['search']), 'searchHeader' => !empty($in['addons']['searchHeader']), 'news' => !empty($in['addons']['news']), 'newsNav' => ($in['addons']['newsNav'] ?? true) ? true : false];
             unset($keep['menu']);
             if (is_array($in['menu'] ?? null)) {
                 $menu = [];

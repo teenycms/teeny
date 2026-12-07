@@ -91,7 +91,8 @@ final class Renderer
     {
         if (!Media::exists($ref)) return '';
         $src = url($thumb ? Media::thumb($ref) : $ref);
-        return '<img' . ($class ? ' class="' . $class . '"' : '') . ' src="' . e($src) . '" alt="' . e($alt) . '"' . ($lazy ? ' loading="lazy" decoding="async"' : '') . '>';
+        $pos = Media::focal($ref);
+        return '<img' . ($class ? ' class="' . $class . '"' : '') . ' src="' . e($src) . '" alt="' . e($alt) . '"' . ($pos !== '' ? ' style="object-position:' . e($pos) . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : '') . '>';
     }
 
     private static function hero(array $b): string
@@ -883,6 +884,16 @@ final class Renderer
             $o .= '<button type="button" class="tc-scheme-toggle" data-scheme-toggle data-label-default="' . ($dark ? 'Switch to light mode' : 'Switch to dark mode') . '" data-label-alt="' . ($dark ? 'Switch to dark mode' : 'Switch to light mode') . '" aria-label="' . ($dark ? 'Switch to light mode' : 'Switch to dark mode') . '">'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" data-icon-default>' . ($dark ? $sun : $moon) . '</svg>'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" data-icon-alt hidden>' . ($dark ? $moon : $sun) . '</svg></button>';
+        }
+        if (!$editor && !empty($opts['editUrl'])) {
+            // Only logged-in viewers reach this (the page is never cached for them), so it stays private.
+            $o .= '<style>.tc-editbar{position:fixed;right:1rem;bottom:1rem;z-index:2147483000;display:inline-flex;align-items:center;gap:.4em;'
+                . 'padding:.55em .9em;border-radius:999px;background:#111;color:#fff;font:600 14px/1 system-ui,sans-serif;text-decoration:none;'
+                . 'box-shadow:0 2px 10px rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.15)}.tc-editbar:hover{background:#000}'
+                . '.tc-editbar svg{width:15px;height:15px}@media print{.tc-editbar{display:none}}</style>';
+            $o .= '<a class="tc-editbar" href="' . e($opts['editUrl']) . '" rel="nofollow">'
+                . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                . '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit page</a>';
         }
         if (!$editor) $o .= '<script src="' . e(asset('assets/site.js')) . '" defer></script>';
         return $o . '</body></html>';

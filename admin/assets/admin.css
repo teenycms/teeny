@@ -828,3 +828,12 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .qjump__row.is-sel { background: var(--line-2); }
 .qjump__row small { color: var(--ink-2); font-size: 12px; flex: none; }
 .qjump__empty { padding: 14px 12px; color: var(--ink-2); }
+.media-item--file { display: flex; flex-direction: column; }
+.file-chip { display: flex; align-items: center; gap: 10px; padding: 18px 14px; background: var(--line-2); border-radius: 10px 10px 0 0; min-height: 96px; }
+.file-ext { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 8px; background: var(--ink); color: #fff; font: 600 12px/1 var(--mono); }
+.file-name { min-width: 0; font-size: 13px; font-weight: 500; word-break: break-word; overflow: hidden; }
+.media-item--file .media-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.file-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.media-thumb { position: relative; }
+.media-item.focusing .media-thumb { cursor: crosshair; outline: 2px solid var(--accent); outline-offset: -2px; }
+.focus-dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.4); pointer-events: none; }

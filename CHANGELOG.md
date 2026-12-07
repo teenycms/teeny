@@ -7,6 +7,33 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
+## 1.6.5 · 2026-12-07
+
+### Added
+- **Smaller, faster images.** JPG and PNG uploads are now converted to WebP automatically when your server supports it, so pages load quicker. GIFs keep their animation, and images you already have are untouched.
+- **File downloads.** The Library now takes files as well as images, such as PDF, ZIP, DOC, XLS and TXT. Each file has a **Copy link** button, so you can link to it from a button, a link list or any text.
+- **Image focus point.** In the Library, click an image, press the focus button, then click the spot that matters most. When that image is cropped (a hero banner, a cover, a square), that spot stays in view.
+- **Show News in navigation.** On the Plugins page, the News add-on has a new **Show News in the site navigation** switch, so you can keep a blog without a News link in your menu. Your blog still works at /news.
+- **Edit the page you are on.** When you are signed in and viewing your own site, a small **Edit page** button appears in the corner, taking you straight to that page in the editor. Visitors never see it.
+- **Safer password changes.** Entering your current password in **Profile & security** is now rate-limited, so it can't be guessed by trial and error from an open session.
+
+### Files to upload
+```
+index.php
+core/bootstrap.php
+core/Auth.php
+core/Media.php
+core/Menu.php
+core/Renderer.php
+admin/api.php
+admin/index.php
+admin/assets/admin.css
+admin/assets/admin.js
+admin/views/media.php
+admin/views/plugins.php
+```
+---
+
 ## 1.6.4 · 2026-12-01
 
 ### Added

@@ -183,6 +183,8 @@ if ($page['status'] !== 'published') {
     $opts['notice'] = 'This page is password-protected. You see it because you are logged in.';
 }
 if ($protected) $opts['noindex'] = true;
+// Logged-in viewers get a quick link to edit the page they are on (never cached, so it stays private).
+if ($viewer !== null && ($page['id'] ?? '') !== '') $opts['editUrl'] = admin_url('edit', ['id' => $page['id']]);
 if ($opts || $viewer !== null) header('Cache-Control: no-store, private');
 
 $html = Renderer::page($site, $page, $opts);

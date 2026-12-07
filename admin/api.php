@@ -51,6 +51,11 @@ try {
             $b = json_body();
             json_out(['ok' => Media::delete((string)($b['name'] ?? ''))]);
 
+        case 'media_focal':
+            if (!is_post() || !Auth::can('media')) json_out(['ok' => false, 'error' => 'Not allowed.'], 403);
+            $b = json_body();
+            json_out(['ok' => Media::setFocal((string)($b['name'] ?? ''), (float)($b['x'] ?? 50), (float)($b['y'] ?? 50))]);
+
         case 'save_page':
             if (!is_post() || !Auth::can('pages')) json_out(['ok' => false, 'error' => 'Not allowed.'], 403);
             $b = json_body();

@@ -14,6 +14,8 @@ final class Media
         IMAGETYPE_WEBP => 'webp',
     ];
     private const ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    /** Non-image files owners can upload and link to (for download). No scripts or markup. */
+    private const FILE_EXT = ['pdf', 'zip', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'm4a'];
     private const MAX_SIDE = 2400;
     private const THUMB_SIDE = 800;
 
@@ -56,6 +58,9 @@ final class Media
                 'h'     => $m['h'] ?? 0,
                 'size'  => fmt_bytes((int)($m['size'] ?? 0)),
                 'original' => $m['original'] ?? $name,
+                'kind'  => ($m['kind'] ?? '') === 'file' ? 'file' : 'image',
+                'ext'   => strtolower(pathinfo($name, PATHINFO_EXTENSION)),
+                'focal' => (string)($m['focal'] ?? ''),
             ];
         }
         return $out;
@@ -74,12 +79,35 @@ final class Media
         $tmp = $file['tmp_name'];
         $size = (int)filesize($tmp);
         if ($size <= 0 || $size > TEENY_MAX_UPLOAD_MB * 1048576) {
-            throw new RuntimeException('Images must be smaller than ' . TEENY_MAX_UPLOAD_MB . ' MB.');
+            throw new RuntimeException('That upload is too large. The most is ' . TEENY_MAX_UPLOAD_MB . ' MB.');
         }
-        $origName = Sanitizer::text((string)($file['name'] ?? 'image'), 120);
+        $origName = Sanitizer::text((string)($file['name'] ?? 'file'), 120);
         $origExt = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        if (!in_array($origExt, self::ALLOWED_EXT, true)) {
-            throw new RuntimeException('Only JPG, PNG, GIF and WebP images are allowed.');
+        $isImage = in_array($origExt, self::ALLOWED_EXT, true);
+        $isFile  = in_array($origExt, self::FILE_EXT, true);
+        if (!$isImage && !$isFile) {
+            throw new RuntimeException('That file type is not allowed. You can upload images (JPG, PNG, GIF, WebP) and files like PDF, ZIP, DOC, XLS and TXT.');
+        }
+        // Downloadable (non-image) file: scan for web code, then store as-is to link to.
+        if ($isFile) {
+            $head = (string)file_get_contents($tmp, false, null, 0, 65536);
+            if (preg_match('~<\?php|<\?=|<script|<svg|<!doctype html|<html[ >]~i', $head)) {
+                throw new RuntimeException('That file contains web code and was rejected.');
+            }
+            unset($head);
+            $name = random_id(8) . '.' . $origExt;
+            $dest = TEENY_UPLOADS . '/' . $name;
+            if (!is_dir(TEENY_UPLOADS)) @mkdir(TEENY_UPLOADS, 0755, true);
+            if (!move_uploaded_file($tmp, $dest)) {
+                throw new RuntimeException('Could not save the file. Check that the uploads folder is writable.');
+            }
+            @chmod($dest, 0644);
+            $item = ['original' => $origName, 'kind' => 'file', 'ext' => $origExt, 'size' => (int)filesize($dest), 'uploaded' => time(), 'by' => $userId];
+            Store::update('media', static function (array $d) use ($name, $item): array {
+                $d['items'][$name] = $item;
+                return $d;
+            }, ['items' => []]);
+            return ['name' => $name] + $item;
         }
         $info = @getimagesize($tmp);
         if (!$info || !isset(self::TYPES[$info[2]])) {
@@ -103,20 +131,28 @@ final class Media
         }
         unset($head);
 
-        $ext = self::TYPES[$type];
+        // JPEG and PNG uploads are converted to WebP when the server supports it, for smaller,
+        // faster images. GIFs are left alone (to keep animation), and WebP stays WebP.
+        $toWebp = ($type === IMAGETYPE_JPEG || $type === IMAGETYPE_PNG) && self::gdCan($type) && self::gdCan(IMAGETYPE_WEBP);
+        $ext = $toWebp ? 'webp' : self::TYPES[$type];
         $name = random_id(8) . '.' . $ext;
         $dest = TEENY_UPLOADS . '/' . $name;
         if (!is_dir(TEENY_UPLOADS)) @mkdir(TEENY_UPLOADS, 0755, true);
 
         $saved = false;
         if ($type !== IMAGETYPE_GIF && self::gdCan($type)) {
-            $saved = self::reencode($tmp, $dest, $type, $w, $h, self::MAX_SIDE);
+            $outType = $toWebp ? IMAGETYPE_WEBP : $type;
+            $saved = self::reencode($tmp, $dest, $type, $w, $h, self::MAX_SIDE, $outType);
             if ($saved) {
                 $dims = @getimagesize($dest);
                 if ($dims) [$w, $h] = $dims;
                 if (max($w, $h) > self::THUMB_SIDE) {
-                    self::reencode($dest, preg_replace('~\.(\w+)$~', '-sm.$1', $dest), $type, $w, $h, self::THUMB_SIDE);
+                    self::reencode($dest, preg_replace('~\.(\w+)$~', '-sm.$1', $dest), $outType, $w, $h, self::THUMB_SIDE);
                 }
+            } elseif ($toWebp) {
+                // Conversion failed; fall back to saving the original under its real extension.
+                $name = random_id(8) . '.' . self::TYPES[$type];
+                $dest = TEENY_UPLOADS . '/' . $name;
             }
         }
         // Still GIFs are re-saved too, which drops anything hidden in the file. Animated GIFs are kept
@@ -150,6 +186,38 @@ final class Media
         return ['name' => $name] + $item;
     }
 
+    private static ?array $focalMap = null;
+
+    /** The object-position (e.g. "50% 30%") set for an image, or '' for centred. */
+    public static function focal(string $ref): string
+    {
+        if (!self::validRef($ref)) return '';
+        if (self::$focalMap === null) {
+            self::$focalMap = [];
+            foreach (self::all() as $n => $m) {
+                if (!empty($m['focal'])) self::$focalMap[(string)$n] = (string)$m['focal'];
+            }
+        }
+        return self::$focalMap[basename($ref)] ?? '';
+    }
+
+    /** Set an image's focus point (percentages from the top-left). */
+    public static function setFocal(string $name, float $x, float $y): bool
+    {
+        if (!preg_match('~^[a-f0-9]{16}\.(jpg|png|gif|webp)$~', $name)) return false;
+        $pos = (int)round(max(0, min(100, $x))) . '% ' . (int)round(max(0, min(100, $y))) . '%';
+        $found = false;
+        Store::update('media', static function (array $d) use ($name, $pos, &$found): array {
+            if (isset($d['items'][$name])) {
+                $d['items'][$name]['focal'] = $pos;
+                $found = true;
+            }
+            return $d;
+        }, ['items' => []]);
+        self::$focalMap = null;
+        return $found;
+    }
+
     public static function setAlt(string $name, string $alt): bool
     {
         if (!preg_match('~^[a-f0-9]{16}\.(jpg|png|gif|webp)$~', $name)) return false;
@@ -166,7 +234,7 @@ final class Media
 
     public static function delete(string $name): bool
     {
-        if (!preg_match('~^[a-f0-9]{16}\.(jpg|png|gif|webp)$~', $name)) return false;
+        if (!preg_match('~^[a-f0-9]{16}\.(jpg|png|gif|webp|pdf|zip|docx?|xlsx?|pptx?|csv|txt|od[tsp]|mp3|mp4|m4a)$~', $name)) return false;
         $file = TEENY_UPLOADS . '/' . $name;
         $thumb = preg_replace('~\.(\w+)$~', '-sm.$1', $file);
         if (is_file($file)) @unlink($file);
@@ -195,8 +263,9 @@ final class Media
         };
     }
 
-    private static function reencode(string $src, string $dest, int $type, int $w, int $h, int $maxSide): bool
+    private static function reencode(string $src, string $dest, int $type, int $w, int $h, int $maxSide, ?int $outType = null): bool
     {
+        $outType ??= $type;
         $img = match ($type) {
             IMAGETYPE_JPEG => @imagecreatefromjpeg($src),
             IMAGETYPE_PNG  => @imagecreatefrompng($src),
@@ -231,10 +300,10 @@ final class Media
             imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
         }
         imagecopyresampled($out, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
-        $ok = match ($type) {
+        $ok = match ($outType) {
             IMAGETYPE_JPEG => imagejpeg($out, $dest, 84),
             IMAGETYPE_PNG  => imagepng($out, $dest, 7),
-            IMAGETYPE_WEBP => imagewebp($out, $dest, 84),
+            IMAGETYPE_WEBP => imagewebp($out, $dest, 82),
             default        => false,
         };
         imagedestroy($img);
