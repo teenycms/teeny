@@ -887,7 +887,7 @@ final class Renderer
         }
         if (!$editor && !empty($opts['editUrl'])) {
             // Only logged-in viewers reach this (the page is never cached for them), so it stays private.
-            $o .= '<style>.tc-editbar{position:fixed;right:1rem;bottom:1rem;z-index:2147483000;display:inline-flex;align-items:center;gap:.4em;'
+            $o .= '<style>.tc-editbar{position:fixed;left:1rem;bottom:1rem;z-index:2147483000;display:inline-flex;align-items:center;gap:.4em;'
                 . 'padding:.55em .9em;border-radius:999px;background:#111;color:#fff;font:600 14px/1 system-ui,sans-serif;text-decoration:none;'
                 . 'box-shadow:0 2px 10px rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.15)}.tc-editbar:hover{background:#000}'
                 . '.tc-editbar svg{width:15px;height:15px}@media print{.tc-editbar{display:none}}</style>';

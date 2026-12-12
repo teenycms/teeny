@@ -7,6 +7,18 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
+## 1.6.6 · 2026-12-12
+
+### Changed
+- **Edit page button moved to the bottom-left.** The on-site **Edit page** button sat in the bottom-right corner, on top of the light/dark switch. It now sits in the bottom-left, clear of the switch. Visitors still never see it.
+
+### Files to upload
+```
+core/bootstrap.php
+core/Renderer.php
+```
+---
+
 ## 1.6.5 · 2026-12-07
 
 ### Added
