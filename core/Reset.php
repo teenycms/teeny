@@ -33,10 +33,14 @@ final class Reset
     {
         $raw = '';
         for ($i = 0; $i < 20; $i++) $raw .= self::RESCUE_ALPHABET[random_int(0, 31)]; // 100 bits
-        $users = Auth::users();
-        if (!isset($users[$uid])) throw new RuntimeException('Unknown account.');
-        $users[$uid]['rescue'] = ['hash' => Auth::hash($raw), 'created' => time()];
-        Auth::saveUsers($users);
+        $found = false;
+        Auth::updateUsers(static function (array $users) use ($uid, $raw, &$found): array {
+            if (!isset($users[$uid])) return $users;
+            $found = true;
+            $users[$uid]['rescue'] = ['hash' => Auth::hash($raw), 'created' => time()];
+            return $users;
+        });
+        if (!$found) throw new RuntimeException('Unknown account.');
         return implode('-', str_split($raw, 4));
     }
 
@@ -77,10 +81,12 @@ final class Reset
         if ($err = Auth::passwordProblem($password)) return $err;
         if ($password !== $repeat) return 'The two passwords do not match.';
 
-        $users = Auth::users();
-        $users[$user['id']]['hash'] = Auth::hash($password);
-        $users[$user['id']]['sv'] = (int)($users[$user['id']]['sv'] ?? 0) + 1; // sign out everywhere
-        Auth::saveUsers($users);
+        Auth::updateUsers(static function (array $users) use ($user, $password): array {
+            if (!isset($users[$user['id']])) return $users;
+            $users[$user['id']]['hash'] = Auth::hash($password);
+            $users[$user['id']]['sv'] = (int)($users[$user['id']]['sv'] ?? 0) + 1; // sign out everywhere
+            return $users;
+        });
         Store::update('resets', static function (array $d) use ($user): array {
             $d['items'] = array_filter($d['items'] ?? [], static fn($r) => ($r['uid'] ?? '') !== $user['id']);
             return $d;
@@ -184,10 +190,12 @@ final class Reset
         if (!$user) return 'This reset link has expired or was already used. Please ask for a new one.';
         if ($err = Auth::passwordProblem($password)) return $err;
         if ($password !== $repeat) return 'The two passwords do not match.';
-        $users = Auth::users();
-        $users[$user['id']]['hash'] = Auth::hash($password);
-        $users[$user['id']]['sv'] = (int)($users[$user['id']]['sv'] ?? 0) + 1; // sign out everywhere
-        Auth::saveUsers($users);
+        Auth::updateUsers(static function (array $users) use ($user, $password): array {
+            if (!isset($users[$user['id']])) return $users;
+            $users[$user['id']]['hash'] = Auth::hash($password);
+            $users[$user['id']]['sv'] = (int)($users[$user['id']]['sv'] ?? 0) + 1; // sign out everywhere
+            return $users;
+        });
         Store::update('resets', static function (array $d) use ($user): array {
             $d['items'] = array_filter($d['items'] ?? [], static fn($r) => ($r['uid'] ?? '') !== $user['id']);
             return $d;
