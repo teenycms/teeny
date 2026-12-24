@@ -438,5 +438,44 @@
     });
   })();
 
+  /* ---------- SMTP provider presets (Preferences → Email) ---------- */
+  (() => {
+    const sel = $('.mail-preset');
+    if (!sel) return;
+    const field = sel.closest('.mail-preset-field');
+    const hint = $('.mail-preset-hint');
+    const providers = [
+      { id: 'gmail', name: 'Gmail / Google Workspace', host: 'smtp.gmail.com', port: 587, sec: 'tls', note: 'Needs an App Password (turn on 2-step verification first), not your normal password.' },
+      { id: 'm365', name: 'Microsoft 365', host: 'smtp.office365.com', port: 587, sec: 'tls', note: 'Use your full email and password. Some work accounts have to switch on SMTP AUTH first.' },
+      { id: 'outlook', name: 'Outlook.com / Hotmail', host: 'smtp-mail.outlook.com', port: 587, sec: 'tls', note: 'Use an App Password if 2-step verification is on.' },
+      { id: 'zoho', name: 'Zoho Mail', host: 'smtp.zoho.com', port: 587, sec: 'tls', note: 'On the EU or India regions use smtp.zoho.eu or smtp.zoho.in instead.' },
+      { id: 'brevo', name: 'Brevo', host: 'smtp-relay.brevo.com', port: 587, sec: 'tls', note: 'Username is your Brevo login. The password is an SMTP key from your Brevo account.' },
+      { id: 'sendgrid', name: 'SendGrid', host: 'smtp.sendgrid.net', port: 587, sec: 'tls', note: 'Username is the word apikey. The password is your API key.' },
+      { id: 'mailgun', name: 'Mailgun', host: 'smtp.mailgun.org', port: 587, sec: 'tls', note: 'Use the SMTP username and password from your sending domain.' },
+      { id: 'fastmail', name: 'Fastmail', host: 'smtp.fastmail.com', port: 465, sec: 'ssl', note: 'Needs an app password from your Fastmail settings.' },
+      { id: 'icloud', name: 'iCloud Mail', host: 'smtp.mail.me.com', port: 587, sec: 'tls', note: 'Needs an app-specific password from your Apple account.' },
+      { id: 'yahoo', name: 'Yahoo Mail', host: 'smtp.mail.yahoo.com', port: 465, sec: 'ssl', note: 'Needs an app password from your Yahoo account security settings.' }
+    ];
+    providers.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+    const other = document.createElement('option'); other.value = 'other'; other.textContent = 'Other (enter the details yourself)'; sel.appendChild(other);
+    if (field) field.hidden = false;
+    const set = (name, val) => { const el = document.querySelector('[name="' + name + '"]'); if (el) el.value = val; };
+    const showHint = text => { if (hint) { hint.textContent = text || ''; hint.hidden = !text; } };
+    sel.addEventListener('change', () => {
+      const p = providers.find(x => x.id === sel.value);
+      const smtp = document.querySelector('input[name="mail_method"][value="smtp"]');
+      if (p) {
+        if (smtp) smtp.checked = true;
+        set('mail_smtpHost', p.host);
+        set('mail_smtpPort', String(p.port));
+        set('mail_smtpSecure', p.sec);
+        showHint(p.note);
+      } else {
+        if (sel.value === 'other' && smtp) smtp.checked = true;
+        showHint('');
+      }
+    });
+  })();
+
   window.Teeny = { config, api, toast, openPicker, uploadFiles, $, $$ };
 })();

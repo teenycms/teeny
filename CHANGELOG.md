@@ -7,7 +7,11 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
-## 1.6.7 · 2026-12-24
+## 1.6.7 · 2026-12-25
+
+### Added
+- **One-click email setup.** Preferences → Email has a new **Quick setup** list of common providers (Gmail, Microsoft 365, Zoho, Brevo, SendGrid and more). Pick yours and the server, port and security fill themselves in, so all you add is your address and password.
+- **Site health check.** A new **Health** page, in the Site tools menu, checks that your server can run Teeny well: PHP version, the extensions it needs, writable folders, HTTPS, email and update checks. It only reports, so nothing on your site changes.
 
 ### Fixed
 - **Safer saving when two requests arrive at once.** Sign-in, two-factor codes and password resets now hold a short lock while they save your account details, so two requests landing at the same moment can't overwrite each other. A one-time two-factor recovery code can no longer be accepted twice.
@@ -17,6 +21,12 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 core/Store.php
 core/Auth.php
 core/Reset.php
+admin/index.php
+admin/views/settings.php
+admin/views/health.php
+admin/views/_layout.php
+admin/assets/admin.js
+admin/assets/admin.css
 ```
 ---
 

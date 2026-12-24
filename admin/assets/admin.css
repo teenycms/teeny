@@ -14,6 +14,8 @@
   --ok-soft: #e8f2ea;
   --err: #a2402f;
   --err-soft: #f8e9e5;
+  --warn: #8a5a1f;
+  --warn-soft: #f6eddd;
   --info-soft: #eef0f4;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(27, 26, 23, .04), 0 8px 24px -12px rgba(27, 26, 23, .12);
@@ -713,6 +715,19 @@ body.signin { min-height: 100vh; margin: 0; background: #fbfaf8; color: var(--in
 .mail-log time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .mail-log li.is-ok strong { color: var(--ok); }
 .mail-log li.is-bad strong { color: var(--err); }
+
+/* Email provider presets + Site health */
+.mail-preset-field { margin: 0 0 12px; }
+.health-summary { display: flex; gap: 10px; align-items: center; font-weight: 600; margin: 0 0 10px; }
+.health-summary span { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--ok-soft); color: var(--ok); }
+.health-summary.is-bad span { background: var(--warn-soft); color: var(--warn); }
+.health-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.health-checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+.health-checks li span { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--ok-soft); color: var(--ok); }
+.health-checks li.is-warn { color: var(--warn); }
+.health-checks li.is-warn span { background: var(--warn-soft); color: var(--warn); }
+.health-checks li.is-bad { color: var(--err); }
+.health-checks li.is-bad span { background: var(--err-soft); color: var(--err); }
 .studio-notice { margin: -10px 0 28px; }
 .studio-notice .text-link { white-space: nowrap; margin-left: 4px; }
 

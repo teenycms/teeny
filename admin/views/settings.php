@@ -83,6 +83,14 @@ admin_header('Preferences', 'preferences');
       <label class="check"><input type="radio" name="mail_method" value="php" <?= $mail['method'] === 'php' ? 'checked' : '' ?>> <span>Your host’s built-in mail. No setup, but often blocked or sent to spam.</span></label>
     </fieldset>
     <div class="mail-smtp">
+      <div class="mail-preset-field" hidden>
+        <label class="field"><span>Quick setup</span>
+          <select class="mail-preset" aria-describedby="mail-preset-hint">
+            <option value="">Choose your email provider…</option>
+          </select>
+        </label>
+        <p class="hint mail-preset-hint" id="mail-preset-hint" hidden></p>
+      </div>
       <p class="hint">Find these in your host’s email settings (often called “Mail client setup” or “Connect devices”). Typical: port 587 with TLS, or port 465 with SSL.</p>
       <div class="grid-3">
         <label class="field"><span>SMTP server</span><input name="mail_smtpHost" maxlength="253" value="<?= e($mail['smtpHost']) ?>" placeholder="mail.example.com" autocomplete="off"></label>

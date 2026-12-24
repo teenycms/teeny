@@ -642,6 +642,12 @@ switch ($p) {
         require __DIR__ . '/views/settings.php';
         break;
 
+    /* ---------- site health (read-only diagnostics) ---------- */
+    case 'health':
+        require_cap('settings');
+        require __DIR__ . '/views/health.php';
+        break;
+
     /* ---------- users ---------- */
     case 'team':
         require_cap('users');

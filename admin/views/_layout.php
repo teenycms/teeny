@@ -20,12 +20,13 @@ function admin_header(string $title, string $active, array $opts = []): void
         ['plugins', 'Plugins', 'plug', 'plugins'],
         ['team', 'Team', 'users', 'users'],
         ['preferences', 'Preferences', 'settings', 'settings'],
+        ['health', 'Health', 'shield', 'settings'],
         ['vault', 'Vault', 'backup', 'backup'],
     ];
     $name = (string)($u['name'] ?? '');
     $parts = preg_split('/\s+/', trim($name)) ?: [];
     $initials = strtoupper(substr($parts[0] ?? '?', 0, 1) . (count($parts) > 1 ? substr((string)end($parts), 0, 1) : ''));
-    $toolActive = in_array($active, ['plugins', 'team', 'preferences', 'vault', 'profile'], true);
+    $toolActive = in_array($active, ['plugins', 'team', 'preferences', 'health', 'vault', 'profile'], true);
     $flash = flash();
     ?><!doctype html>
 <html lang="en">
