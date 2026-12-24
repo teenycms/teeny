@@ -74,6 +74,20 @@ final class Auth
         Store::write('users', ['users' => $users]);
     }
 
+    /**
+     * Locked read-modify-write of the users store, so two requests arriving at the same moment
+     * can't clobber each other. The callback gets the current users map and returns the new one.
+     * The login, 2FA and password-reset paths use this. Admin user edits (admin/index.php) still
+     * use saveUsers(); those are single-owner and low concurrency, so they are left unlocked.
+     */
+    public static function updateUsers(callable $fn): void
+    {
+        Store::update('users', static function (array $d) use ($fn): array {
+            $users = is_array($d['users'] ?? null) ? $d['users'] : [];
+            return ['users' => $fn($users)];
+        }, ['users' => []]);
+    }
+
     public static function findByUsername(string $username): ?array
     {
         foreach (self::users() as $id => $u) {
@@ -216,9 +230,10 @@ final class Auth
         self::clearFailures($keys); // the separate two-step counter is not touched here
 
         if (password_needs_rehash((string)$hash, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT)) {
-            $users = self::users();
-            $users[$user['id']]['hash'] = self::hash($password);
-            self::saveUsers($users);
+            self::updateUsers(static function (array $users) use ($user, $password): array {
+                if (isset($users[$user['id']])) $users[$user['id']]['hash'] = self::hash($password);
+                return $users;
+            });
         }
 
         if (!empty($user['totp'])) {
@@ -251,8 +266,8 @@ final class Auth
             unset($_SESSION['pending2fa']);
             return 'Your login timed out. Please enter your password again.';
         }
-        $users = self::users();
-        $u = $users[$p['uid']] ?? null;
+        $uid = $p['uid'];
+        $u = self::users()[$uid] ?? null;
         if (!$u || empty($u['totp'])) return 'Please log in again.';
         // Two-step codes have their own counters, which a correct password never resets.
         $keys = ['ip2:' . hash('sha256', client_ip()), '2fa:' . hash('sha256', strtolower((string)$u['username']))];
@@ -260,25 +275,36 @@ final class Auth
         if ($wait > 0) return 'Too many failed attempts. Please wait ' . max(1, (int)ceil($wait / 60)) . ' minute(s).';
 
         $step = Totp::verify((string)$u['totp'], $code, (int)($u['totpLast'] ?? 0));
+        $recoveryHash = hash('sha256', strtolower(trim($code)));
         $recoveryUsed = false;
-        if ($step === null) {
-            $h = hash('sha256', strtolower(trim($code)));
-            $idx = array_search($h, $u['recovery'] ?? [], true);
-            if ($idx !== false) {
-                unset($u['recovery'][$idx]);
-                $u['recovery'] = array_values($u['recovery']);
-                $recoveryUsed = true;
-            }
+        $maybeRecovery = $step === null && in_array($recoveryHash, is_array($u['recovery'] ?? null) ? $u['recovery'] : [], true);
+        if ($step !== null || $maybeRecovery) {
+            // Record the TOTP step, or consume the recovery code, in one locked step so the same
+            // code can't be accepted twice by two requests arriving together.
+            self::updateUsers(static function (array $users) use ($uid, $step, $recoveryHash, &$recoveryUsed): array {
+                $cur = $users[$uid] ?? null;
+                if (!is_array($cur)) return $users;
+                if ($step !== null) {
+                    $cur['totpLast'] = $step;
+                } else {
+                    $idx = array_search($recoveryHash, $cur['recovery'] ?? [], true);
+                    if ($idx !== false) {
+                        unset($cur['recovery'][$idx]);
+                        $cur['recovery'] = array_values($cur['recovery']);
+                        $recoveryUsed = true;
+                    }
+                }
+                $users[$uid] = $cur;
+                return $users;
+            });
         }
         if ($step === null && !$recoveryUsed) {
             usleep(random_int(150000, 400000));
             return 'That code is not correct. Check your authenticator app and try again.';
         }
         self::clearFailures($keys);
-        if ($step !== null) $u['totpLast'] = $step;
-        $users[$p['uid']] = $u;
-        self::saveUsers($users);
-        self::completeLogin($p['uid'], $u);
+        $u = self::users()[$uid] ?? $u; // refreshed: recovery count / totpLast
+        self::completeLogin($uid, $u);
         if ($recoveryUsed) {
             $_SESSION['flash'] = ['msg' => 'You used a recovery code. ' . count($u['recovery']) . ' left. Create new ones in your Profile if you are running low.', 'type' => 'ok'];
         }
@@ -297,15 +323,17 @@ final class Auth
             'csrf' => bin2hex(random_bytes(32)),
         ];
         self::$resolved = false;
-        $users = self::users();
-        $users[$uid]['lastLogin'] = time();
-        // Remember this device (a hash of its connection and browser) for 30 days, see knownDevice().
-        $devices = is_array($users[$uid]['devices'] ?? null) ? $users[$uid]['devices'] : [];
-        $devices[self::deviceHash((string)$user['username'])] = time();
-        $devices = array_filter($devices, static fn($t) => is_int($t) && $t > time() - 30 * 86400);
-        arsort($devices);
-        $users[$uid]['devices'] = array_slice($devices, 0, 8, true);
-        self::saveUsers($users);
+        self::updateUsers(static function (array $users) use ($uid, $user): array {
+            if (!isset($users[$uid])) return $users;
+            $users[$uid]['lastLogin'] = time();
+            // Remember this device (a hash of its connection and browser) for 30 days, see knownDevice().
+            $devices = is_array($users[$uid]['devices'] ?? null) ? $users[$uid]['devices'] : [];
+            $devices[self::deviceHash((string)$user['username'])] = time();
+            $devices = array_filter($devices, static fn($t) => is_int($t) && $t > time() - 30 * 86400);
+            arsort($devices);
+            $users[$uid]['devices'] = array_slice($devices, 0, 8, true);
+            return $users;
+        });
     }
 
     private static function deviceHash(string $username): string

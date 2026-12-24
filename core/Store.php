@@ -64,7 +64,8 @@ final class Store
         $lockDir = TEENY_DATA . '/locks';
         if (!is_dir($lockDir)) @mkdir($lockDir, 0750, true);
         $lock = @fopen($lockDir . '/' . str_replace('/', '_', $name) . '.lock', 'c');
-        if ($lock) flock($lock, LOCK_EX);
+        if ($lock && !flock($lock, LOCK_EX)) { fclose($lock); $lock = false; }
+        if (!$lock) error_log("Teeny Store: could not lock '$name'; writing without a lock.");
         try {
             $data = $fn(self::read($name, $default));
             self::write($name, $data);
