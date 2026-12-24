@@ -7,6 +7,19 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
+## 1.6.7 · 2026-12-24
+
+### Fixed
+- **Safer saving when two requests arrive at once.** Sign-in, two-factor codes and password resets now hold a short lock while they save your account details, so two requests landing at the same moment can't overwrite each other. A one-time two-factor recovery code can no longer be accepted twice.
+
+### Files to upload
+```
+core/Store.php
+core/Auth.php
+core/Reset.php
+```
+---
+
 ## 1.6.6 · 2026-12-12
 
 ### Changed
