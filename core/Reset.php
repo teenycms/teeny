@@ -74,27 +74,40 @@ final class Reset
         if (!self::allow('ru:' . $user['id'], self::RESCUE_PER_ACCOUNT_HOUR)) {
             return 'Too many tries. Please wait an hour and try again.';
         }
-        if (strlen($code) !== 20 || !password_verify($code, (string)$user['rescue']['hash'])) {
+        if (strlen($code) !== 20) {
             Activity::log('account.rescue_failed', 'Wrong rescue code for @' . $user['username']);
             return $generic;
         }
         if ($err = Auth::passwordProblem($password)) return $err;
         if ($password !== $repeat) return 'The two passwords do not match.';
 
-        Auth::updateUsers(static function (array $users) use ($user, $password): array {
-            if (!isset($users[$user['id']])) return $users;
+        // Check the code and swap it for a new one inside one lock, so the same code can't be used
+        // twice at the same moment: the first request replaces the stored hash, which makes a
+        // racing request's check fail. password_verify runs here so the check and swap are atomic.
+        $raw = '';
+        for ($i = 0; $i < 20; $i++) $raw .= self::RESCUE_ALPHABET[random_int(0, 31)]; // the fresh code
+        $ok = false;
+        Auth::updateUsers(static function (array $users) use ($user, $code, $password, $raw, &$ok): array {
+            $cur = $users[$user['id']] ?? null;
+            if (!is_array($cur) || empty($cur['rescue']['hash'])) return $users;
+            if (!password_verify($code, (string)$cur['rescue']['hash'])) return $users; // wrong, or already used
             $users[$user['id']]['hash'] = Auth::hash($password);
             $users[$user['id']]['sv'] = (int)($users[$user['id']]['sv'] ?? 0) + 1; // sign out everywhere
+            $users[$user['id']]['rescue'] = ['hash' => Auth::hash($raw), 'created' => time()]; // the used code stops working
+            $ok = true;
             return $users;
         });
+        if (!$ok) {
+            Activity::log('account.rescue_failed', 'Wrong rescue code for @' . $user['username']);
+            return $generic;
+        }
         Store::update('resets', static function (array $d) use ($user): array {
             $d['items'] = array_filter($d['items'] ?? [], static fn($r) => ($r['uid'] ?? '') !== $user['id']);
             return $d;
         }, ['items' => []]);
         Auth::clearLockout((string)$user['username']);
-        $new = self::newRescueCode((string)$user['id']); // the used code stops working
         Activity::log('account.reset', '@' . $user['username'] . ' set a new password with a rescue code');
-        return ['username' => (string)$user['username'], 'code' => $new];
+        return ['username' => (string)$user['username'], 'code' => implode('-', str_split($raw, 4))];
     }
 
     /** Can this site send reset emails at all? */
@@ -188,8 +201,19 @@ final class Reset
     {
         $user = self::userFor($token);
         if (!$user) return 'This reset link has expired or was already used. Please ask for a new one.';
-        if ($err = Auth::passwordProblem($password)) return $err;
+        if ($err = Auth::passwordProblem($password)) return $err; // a typo must not burn the link
         if ($password !== $repeat) return 'The two passwords do not match.';
+        // Claim the token inside one lock, so two requests racing with the same link can't both
+        // go through: only the one that removes a still-valid entry continues.
+        $claimed = false;
+        Store::update('resets', static function (array $d) use ($token, &$claimed): array {
+            $h = hash('sha256', $token);
+            $r = $d['items'][$h] ?? null;
+            if (is_array($r) && (int)($r['expires'] ?? 0) >= time()) $claimed = true;
+            unset($d['items'][$h]);
+            return $d;
+        }, ['items' => []]);
+        if (!$claimed) return 'This reset link has expired or was already used. Please ask for a new one.';
         Auth::updateUsers(static function (array $users) use ($user, $password): array {
             if (!isset($users[$user['id']])) return $users;
             $users[$user['id']]['hash'] = Auth::hash($password);

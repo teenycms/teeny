@@ -131,8 +131,14 @@ final class Cache
 
     public static function put(string $key, string $html): void
     {
-        if (!is_dir(self::dir())) @mkdir(self::dir(), 0750, true);
-        @file_put_contents(self::file($key), $html, LOCK_EX);
+        $dir = self::dir();
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) return;
+        // Write to a temp file and rename into place, so a visitor reading the cache
+        // during a write always sees a whole page, never a half-written one.
+        $file = self::file($key);
+        $tmp = $file . '.' . random_id(4) . '.tmp';
+        if (@file_put_contents($tmp, $html, LOCK_EX) === false) return;
+        if (!@rename($tmp, $file)) @unlink($tmp);
     }
 
     public static function clear(): void

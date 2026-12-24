@@ -667,11 +667,14 @@ switch ($p) {
                 if ($err) {
                     flash($err, 'error');
                 } else {
-                    $users[random_id(6)] = [
+                    $newUser = [
                         'username' => $username, 'name' => post_str('name', 80) ?: $username, 'email' => $email,
                         'role' => $role, 'hash' => Auth::hash($pass), 'sv' => 1, 'created' => time(),
                     ];
-                    Auth::saveUsers($users);
+                    Auth::updateUsers(static function (array $users) use ($newUser): array {
+                        $users[random_id(6)] = $newUser;
+                        return $users;
+                    });
                     flash('“' . $username . '” joined the team.');
                 }
             } elseif (isset($users[$id])) {
@@ -681,43 +684,59 @@ switch ($p) {
                         flash('The site needs at least one owner.', 'error');
                     } else {
                         // Username and email (owners can rename other members; your own username is changed in Profile).
-                        $newUsername = trim((string)($_POST['username'] ?? $users[$id]['username']));
+                        $oldUsername = (string)$users[$id]['username'];
+                        $newUsername = trim((string)($_POST['username'] ?? $oldUsername));
                         $email = strtolower(trim((string)($_POST['email'] ?? ($users[$id]['email'] ?? ''))));
-                        if ($id !== $user['id'] && $newUsername !== $users[$id]['username']) {
+                        $renamed = false;
+                        if ($id !== $user['id'] && $newUsername !== $oldUsername) {
                             $err = Auth::usernameProblem($newUsername) ?? (Auth::usernameTaken($newUsername, $id) ? 'That username is already taken.' : null);
                             if ($err) {
                                 flash($err, 'error');
                                 redirect(admin_url('team'));
                             }
-                            Activity::log('account.rename', '@' . $users[$id]['username'] . ' → @' . $newUsername);
-                            $users[$id]['username'] = $newUsername;
+                            $renamed = true;
+                        } else {
+                            $newUsername = $oldUsername;
                         }
                         if ($err = Auth::emailProblem($email) ?? (Auth::emailTaken($email, $id) ? 'Another team member already uses that email address.' : null)) {
                             flash($err, 'error');
                             redirect(admin_url('team'));
                         }
-                        $users[$id]['email'] = $email;
-                        $oldRole = $users[$id]['role'];
-                        $users[$id]['role'] = $role;
-                        $users[$id]['name'] = post_str('name', 80) ?: $users[$id]['username'];
+                        $name = post_str('name', 80) ?: $newUsername;
+                        $oldRole = (string)$users[$id]['role'];
                         $pass = (string)($_POST['password'] ?? '');
+                        $newHash = null;
                         if ($pass !== '') {
                             if ($err = Auth::passwordProblem($pass)) {
                                 flash($err, 'error');
                                 redirect(admin_url('team'));
                             }
-                            $users[$id]['hash'] = Auth::hash($pass);
+                            $newHash = Auth::hash($pass);
                         }
-                        if ($pass !== '' || $role !== $oldRole) {
-                            $users[$id]['sv'] = (int)($users[$id]['sv'] ?? 0) + ($id === $user['id'] ? 0 : 1);
-                        }
-                        Auth::saveUsers($users);
+                        $bumpSv = ($pass !== '' || $role !== $oldRole) ? ($id === $user['id'] ? 0 : 1) : 0;
+                        // Apply the changes under the users lock, so a simultaneous login for this
+                        // member can't clobber the edit (and the edit can't drop their login record).
+                        Auth::updateUsers(static function (array $users) use ($id, $renamed, $newUsername, $email, $role, $name, $newHash, $bumpSv): array {
+                            if (!isset($users[$id])) return $users;
+                            if ($renamed) $users[$id]['username'] = $newUsername;
+                            $users[$id]['email'] = $email;
+                            $users[$id]['role'] = $role;
+                            $users[$id]['name'] = $name;
+                            if ($newHash !== null) $users[$id]['hash'] = $newHash;
+                            if ($bumpSv) $users[$id]['sv'] = (int)($users[$id]['sv'] ?? 0) + $bumpSv;
+                            return $users;
+                        });
+                        if ($renamed) Activity::log('account.rename', '@' . $oldUsername . ' → @' . $newUsername);
                         flash('Team member updated.');
                     }
                 } elseif ($action === 'reset2fa') {
-                    unset($users[$id]['totp'], $users[$id]['totpLast'], $users[$id]['recovery']);
-                    if ($id !== $user['id']) $users[$id]['sv'] = (int)($users[$id]['sv'] ?? 0) + 1;
-                    Auth::saveUsers($users);
+                    $bump = $id !== $user['id'];
+                    Auth::updateUsers(static function (array $users) use ($id, $bump): array {
+                        if (!isset($users[$id])) return $users;
+                        unset($users[$id]['totp'], $users[$id]['totpLast'], $users[$id]['recovery']);
+                        if ($bump) $users[$id]['sv'] = (int)($users[$id]['sv'] ?? 0) + 1;
+                        return $users;
+                    });
                     flash('Two-factor login turned off for ' . $users[$id]['name'] . '. They can turn it on again in their Profile.');
                 } elseif ($action === 'delete') {
                     if ($id === $user['id']) {
@@ -725,8 +744,10 @@ switch ($p) {
                     } elseif ($users[$id]['role'] === 'admin' && $adminCount <= 1) {
                         flash('The site needs at least one owner.', 'error');
                     } else {
-                        unset($users[$id]);
-                        Auth::saveUsers($users);
+                        Auth::updateUsers(static function (array $users) use ($id): array {
+                            unset($users[$id]);
+                            return $users;
+                        });
                         flash('Removed from the team.');
                     }
                 }
@@ -765,11 +786,14 @@ switch ($p) {
                     flash('That code did not match. Make sure the time on your phone is correct and try the newest code.', 'error');
                 } else {
                     [$plain, $hashes] = Totp::recoveryCodes();
-                    $me['totp'] = $secret;
-                    $me['totpLast'] = $step;
-                    $me['recovery'] = $hashes;
-                    $users[$user['id']] = $me;
-                    Auth::saveUsers($users);
+                    $uid = (string)$user['id'];
+                    Auth::updateUsers(static function (array $users) use ($uid, $secret, $step, $hashes): array {
+                        if (!isset($users[$uid])) return $users;
+                        $users[$uid]['totp'] = $secret;
+                        $users[$uid]['totpLast'] = $step;
+                        $users[$uid]['recovery'] = $hashes;
+                        return $users;
+                    });
                     unset($_SESSION['totp_setup']);
                     $_SESSION['recovery_show'] = $plain;
                     flash('Two-factor login is on. Save your recovery codes now.');
@@ -779,15 +803,21 @@ switch ($p) {
                 if ($pwRes !== true) {
                     flash($pwRes === false ? 'Your password is incorrect.' : $pwRes, 'error');
                 } elseif ($action === 'totp_disable') {
-                    unset($me['totp'], $me['totpLast'], $me['recovery']);
-                    $users[$user['id']] = $me;
-                    Auth::saveUsers($users);
+                    $uid = (string)$user['id'];
+                    Auth::updateUsers(static function (array $users) use ($uid): array {
+                        if (!isset($users[$uid])) return $users;
+                        unset($users[$uid]['totp'], $users[$uid]['totpLast'], $users[$uid]['recovery']);
+                        return $users;
+                    });
                     flash('Two-factor login turned off.');
                 } else {
                     [$plain, $hashes] = Totp::recoveryCodes();
-                    $me['recovery'] = $hashes;
-                    $users[$user['id']] = $me;
-                    Auth::saveUsers($users);
+                    $uid = (string)$user['id'];
+                    Auth::updateUsers(static function (array $users) use ($uid, $hashes): array {
+                        if (!isset($users[$uid])) return $users;
+                        $users[$uid]['recovery'] = $hashes;
+                        return $users;
+                    });
                     $_SESSION['recovery_show'] = $plain;
                     flash('New recovery codes created. The old ones no longer work.');
                 }
@@ -795,40 +825,38 @@ switch ($p) {
             redirect(admin_url('profile') . '#two-factor');
         }
         if (is_post()) {
-            $users = Auth::users();
-            $me = &$users[$user['id']];
+            $uid = (string)$user['id'];
+            $me = Auth::users()[$uid] ?? [];
             $cpw = (string)($_POST['current_password'] ?? '');
-            $pwRes = $cpw === '' ? false : Auth::verifyCurrent((string)$user['id'], (string)($me['hash'] ?? ''), $cpw);
+            $pwRes = $cpw === '' ? false : Auth::verifyCurrent($uid, (string)($me['hash'] ?? ''), $cpw);
             $currentOk = $pwRes === true;
             $pwMsg = is_string($pwRes) ? $pwRes : '';
 
             // Changing your username or sign-in email needs your current password.
-            $newUsername = trim((string)($_POST['username'] ?? $me['username']));
+            $curUsername = (string)($me['username'] ?? '');
+            $newUsername = trim((string)($_POST['username'] ?? $curUsername));
             $newEmail = strtolower(trim((string)($_POST['email'] ?? ($me['email'] ?? ''))));
-            $renaming = $newUsername !== $me['username'];
+            $renaming = $newUsername !== $curUsername;
             $emailChanging = $newEmail !== strtolower((string)($me['email'] ?? ''));
             if ($renaming || $emailChanging) {
                 if (!$currentOk) {
                     flash($pwMsg ?: 'Enter your current password to change your username or email.', 'error');
                     redirect(admin_url('profile'));
                 }
-                if ($renaming && ($err = Auth::usernameProblem($newUsername) ?? (Auth::usernameTaken($newUsername, $user['id']) ? 'That username is already taken.' : null))) {
+                if ($renaming && ($err = Auth::usernameProblem($newUsername) ?? (Auth::usernameTaken($newUsername, $uid) ? 'That username is already taken.' : null))) {
                     flash($err, 'error');
                     redirect(admin_url('profile'));
                 }
-                if ($emailChanging && ($err = Auth::emailProblem($newEmail) ?? (Auth::emailTaken($newEmail, $user['id']) ? 'Another team member already uses that email address.' : null))) {
+                if ($emailChanging && ($err = Auth::emailProblem($newEmail) ?? (Auth::emailTaken($newEmail, $uid) ? 'Another team member already uses that email address.' : null))) {
                     flash($err, 'error');
                     redirect(admin_url('profile'));
                 }
-                if ($renaming) {
-                    Activity::log('account.rename', '@' . $me['username'] . ' → @' . $newUsername . ' (own account)');
-                    $me['username'] = $newUsername;
-                }
-                $me['email'] = $newEmail;
             }
 
-            $me['name'] = post_str('name', 80) ?: $me['username'];
+            $name = post_str('name', 80) ?: $newUsername;
             $new = (string)($_POST['new_password'] ?? '');
+            $newHash = null;
+            $bumpSv = false;
             if ($new !== '') {
                 if (!$currentOk) {
                     flash($pwMsg ?: 'Your current password is incorrect.', 'error');
@@ -842,14 +870,27 @@ switch ($p) {
                     flash('The new passwords do not match.', 'error');
                     redirect(admin_url('profile'));
                 }
-                $me['hash'] = Auth::hash($new);
+                $newHash = Auth::hash($new);
+                $bumpSv = true;
+            }
+            // Apply the changes under the users lock, so a login happening at the same moment on
+            // your own account can't be lost (and this save can't drop that login's record).
+            $newSv = null;
+            Auth::updateUsers(static function (array $users) use ($uid, $renaming, $newUsername, $emailChanging, $newEmail, $name, $newHash, $bumpSv, &$newSv): array {
+                if (!isset($users[$uid])) return $users;
+                if ($renaming) $users[$uid]['username'] = $newUsername;
+                if ($emailChanging) $users[$uid]['email'] = $newEmail;
+                $users[$uid]['name'] = $name;
+                if ($newHash !== null) $users[$uid]['hash'] = $newHash;
+                if ($bumpSv) { $users[$uid]['sv'] = (int)($users[$uid]['sv'] ?? 0) + 1; $newSv = $users[$uid]['sv']; }
+                return $users;
+            });
+            if ($renaming) Activity::log('account.rename', '@' . $curUsername . ' → @' . $newUsername . ' (own account)');
+            if ($bumpSv && $newSv !== null) {
                 // Sign out every other session that used the old password.
-                $me['sv'] = (int)($me['sv'] ?? 0) + 1;
-                $_SESSION['sv'] = $me['sv'];
+                $_SESSION['sv'] = $newSv;
                 session_regenerate_id(true);
             }
-            unset($me);
-            Auth::saveUsers($users);
             flash('Account updated.');
             redirect(admin_url('profile'));
         }

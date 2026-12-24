@@ -7,6 +7,21 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ---
 
+## 1.6.8 · unreleased
+
+### Fixed
+- **Account edits hold a lock while they save.** Adding, editing or removing a team member, and changing your own name, email or password, now save your account file under the same short lock that sign-in uses. A member signing in at the moment you edit them can no longer undo your change, and your edit can't drop their sign-in record.
+- **Reset links and rescue codes are used up in one step.** A password-reset link and a one-time rescue code are now checked and claimed inside a single lock, so two requests arriving together with the same link or code can't both go through. Only the first one does.
+- **Cached pages are written whole.** The page cache writes to a temporary file and swaps it into place, so a visitor reading a page while it is being cached always gets the finished page, never a half-written one.
+
+### Files to upload
+```
+core/Store.php
+core/Reset.php
+admin/index.php
+```
+---
+
 ## 1.6.7 · 2026-12-25
 
 ### Added
