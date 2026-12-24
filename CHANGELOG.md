@@ -18,6 +18,7 @@ Never overwrite your `data/` and `uploads/` folders (or your own `config.php`).
 
 ### Files to upload
 ```
+core/bootstrap.php
 core/Store.php
 core/Auth.php
 core/Reset.php

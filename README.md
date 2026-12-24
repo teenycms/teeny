@@ -7,7 +7,7 @@
 
 # Teeny CMS
 
-**Version 1.6.6** · [Website](https://teenycms.github.io) · [Apache License 2.0](LICENSE) · [Changelog](CHANGELOG.md) · [Installation & user guide](docs/GUIDE.md)
+**Version 1.6.7** · [Website](https://teenycms.github.io) · [Apache License 2.0](LICENSE) · [Changelog](CHANGELOG.md) · [Installation & user guide](docs/GUIDE.md)
 
 ### Your whole website is just a folder.
 
@@ -23,7 +23,7 @@ It's made for landing pages, portfolios, simple documentation, galleries and lin
 - **Easy for everyone.** Click any text on your page and type. No code, no manuals. It installs in about two minutes, and you can [try it in your browser](https://codespaces.new/teenycms/teeny?quickstart=1) first.
 - **No database, no migrations.** It runs on the cheapest shared hosting or a basic VPS. Updating means copying new files, with no upgrade scripts that can break your site.
 - **Your whole site is a folder.** Back it up by zipping it, move it by copying it, or keep it in a private Git repo. You also get a one-click backup in the Studio and the last 20 versions of every page.
-- **Fast by default.** Visitors get ready-made pages and about 12 KB of code. There are no heavy queries, no plugin bloat, and nothing to compile. The whole app is under 250 KB.
+- **Fast by default.** Visitors get ready-made pages and about 12 KB of code. There are no heavy queries, no plugin bloat, and nothing to compile. The whole app is under 300 KB.
 
 ## Features
 
@@ -117,4 +117,4 @@ You may use it for personal and commercial websites, change it and share it. If 
 
 *"Big enough for your site. Small enough to zip."*
 
-© 2026 Teeny CMS · Version 1.6.6 · Made to stay small.
+© 2026 Teeny CMS · Version 1.6.7 · Made to stay small.
