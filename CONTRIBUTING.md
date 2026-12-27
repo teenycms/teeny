@@ -32,7 +32,7 @@ Your test content goes into `data/` and `uploads/`. Don't commit those folders.
 
 ## House rules
 
-- **Stay small.** The download must stay under 250 KB. No frameworks, no build step and no npm packages. Plain PHP, CSS and JavaScript.
+- **Stay small.** The download must stay under 300 KB. No frameworks, no build step and no npm packages. Plain PHP, CSS and JavaScript.
 - **No outside services.** Teeny never loads anything from another website (fonts, scripts, trackers) unless the owner turns it on.
 - **Safe by default.** Clean every input, keep the strict content security policy, and never let plugins run code on the server.
 - **Works on cheap hosting.** PHP 8.1+, no database, no shell commands, Apache, LiteSpeed, IIS and nginx.

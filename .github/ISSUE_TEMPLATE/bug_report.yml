@@ -29,7 +29,7 @@ body:
     attributes:
       label: Teeny version
       description: Shown at the bottom of every Studio page.
-      placeholder: "1.6.3"
+      placeholder: "1.6.8"
     validations:
       required: true
   - type: input
