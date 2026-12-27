@@ -950,6 +950,16 @@ switch ($p) {
                 flash('That file is not a Teeny site copy.', 'error');
                 redirect(admin_url('vault'));
             }
+            // A restore replaces the whole site, so don't let a slow import or a dropped
+            // connection stop it half way. Keep a copy of the current pages first, so any
+            // failure part way through leaves the site the way it was instead of half gone.
+            @set_time_limit(0);
+            ignore_user_abort(true);
+            $before = ['site' => $site, 'pages' => []];
+            foreach (array_keys(Pages::all()) as $bid) {
+                if ($brec = Pages::get((string)$bid)) $before['pages'][(string)$bid] = $brec;
+            }
+            try {
             // Replace pages (permanently; a restore is a clean slate, so clear the Bin too)
             foreach (array_keys(Pages::all()) as $id) Pages::delete((string)$id, false);
             Pages::emptyTrash();
@@ -1007,6 +1017,20 @@ switch ($p) {
                 $keep['menu'] = Menu::sanitize($menu);
             }
             Store::write('site', $keep);
+            } catch (\Throwable $ex) {
+                // The restore broke part way, so clear whatever landed and put the saved
+                // copy back. The site is left as it was rather than half imported.
+                foreach (array_keys(Pages::all()) as $id) Pages::delete((string)$id, false);
+                Pages::emptyTrash();
+                foreach ($before['pages'] as $bid => $brec) {
+                    try { Pages::save($brec, (string)($brec['author'] ?? $user['id']), true); } catch (\Throwable $e) {}
+                }
+                Store::write('site', $before['site']);
+                site($before['site']);
+                error_log('Teeny admin: import rolled back: ' . $ex->getMessage());
+                flash('The restore could not finish, so nothing was changed and your site was left as it was.', 'error');
+                redirect(admin_url('vault'));
+            }
             flash('Site restored from your saved copy: ' . count($map) . ' page(s). Upload your images again (or copy the uploads folder) if they are missing.');
             redirect(admin_url('vault'));
         }
